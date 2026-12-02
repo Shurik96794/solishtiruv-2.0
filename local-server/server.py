@@ -22,7 +22,7 @@ def user(login,p,role):
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,data,kind='application/json',cookie=None):
         b=(json.dumps(data,ensure_ascii=False) if kind=='application/json' else data).encode()
-        self.send_response(status);self.send_header('Content-Type',kind+'; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
+        self.send_response(status);self.send_header('Content-Type',kind+'; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('X-Frame-Options','DENY');self.send_header('Referrer-Policy','no-referrer')
         if cookie:self.send_header('Set-Cookie',cookie)
         self.end_headers();self.wfile.write(b)
     def identity(self):
@@ -60,6 +60,7 @@ class Handler(BaseHTTPRequestHandler):
             except PermissionError:return self.reply(403,{'error':'Ruxsat yo‘q'})
             except ValueError:return self.reply(400,{'error':'Invalid section'})
         if p=='/api/report':
+            if ident[1]!='admin':return self.reply(403,{'error':'Ruxsat yo‘q'})
             with db() as c:r=c.execute('SELECT data FROM report WHERE id=1').fetchone()
             return self.reply(200,json.loads(r[0]) if r else [])
         return self.reply(404,{'error':'Topilmadi'})
@@ -70,13 +71,14 @@ class Handler(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=20_000_000:raise ValueError()
             d=json.loads(self.rfile.read(n))
+            if not isinstance(d,dict) and p!='/api/report':raise ValueError()
         except Exception:return self.reply(400,{'error':'Invalid data'})
         if p=='/api/login':
             with db() as c:
                 r=c.execute('SELECT salt,digest FROM users WHERE login=?',(str(d.get('login','')),)).fetchone()
                 if not r or not hmac.compare_digest(r[1],digest(str(d.get('password','')),r[0])):return self.reply(401,{'error':'Login yoki parol xato'})
                 t=secrets.token_urlsafe(32);c.execute('INSERT INTO sessions VALUES (?,?,?)',(t,d['login'],int(time.time())+28800))
-            return self.reply(200,{'ok':True},cookie='sid='+t+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800')
+            return self.reply(200,{'ok':True},cookie='sid='+t+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800')
         ident=self.identity()
         if p.startswith('/api/section/'):
             try:
@@ -90,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
             ck=SimpleCookie();ck.load(self.headers.get('Cookie',''))
             if ck.get('sid'):
                 with db() as c:c.execute('DELETE FROM sessions WHERE token=?',(ck['sid'].value,))
-            return self.reply(200,{'ok':True},cookie='sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
+            return self.reply(200,{'ok':True},cookie='sid=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0')
         if not ident or ident[1]!='admin':return self.reply(403,{'error':'Ruxsat yo‘q'})
         if p=='/api/access':
             try:
