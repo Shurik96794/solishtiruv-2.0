@@ -33,7 +33,11 @@ class Handler(BaseHTTPRequestHandler):
         with db() as c:return c.execute('SELECT u.login,u.role FROM sessions s JOIN users u ON s.login=u.login WHERE token=? AND expires>?',(token.value,int(time.time()))).fetchone()
     def do_GET(self):
         p=urlsplit(self.path).path
-        if p=='/':return self.reply(200,(ROOT/'viewer.html').read_text(encoding='utf-8'),'text/html')
+        if p=='/':
+            ident=self.identity()
+            page=ROOT.parent/'index.html' if ident and ident[1]=='admin' else ROOT/'viewer.html'
+            return self.reply(200,page.read_text(encoding='utf-8'),'text/html')
+        if p=='/viewer':return self.reply(200,(ROOT/'viewer.html').read_text(encoding='utf-8'),'text/html')
         ident=self.identity()
         if not ident:return self.reply(401,{'error':'Kirish kerak'})
         if p=='/admin/access':
@@ -81,6 +85,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,{'revision':revision})
             except PermissionError:return self.reply(403,{'error':'Ruxsat yo‘q'})
             except (ValueError,KeyError,TypeError):return self.reply(409,{'error':'Invalid data or revision conflict'})
+        if p=='/api/logout':
+            from http.cookies import SimpleCookie
+            ck=SimpleCookie();ck.load(self.headers.get('Cookie',''))
+            if ck.get('sid'):
+                with db() as c:c.execute('DELETE FROM sessions WHERE token=?',(ck['sid'].value,))
+            return self.reply(200,{'ok':True},cookie='sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
         if not ident or ident[1]!='admin':return self.reply(403,{'error':'Ruxsat yo‘q'})
         if p=='/api/access':
             try:
@@ -107,4 +117,4 @@ if __name__=='__main__':
         if len(p)<10:raise SystemExit('Password too short')
         user('admin',p,'admin')
     print('Local server: http://localhost:8765')
-    ThreadingHTTPServer(('0.0.0.0',8765),Handler).serve_forever()
+    ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
