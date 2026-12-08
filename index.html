@@ -1389,7 +1389,7 @@ function receiptCompareDraw(){const host=document.getElementById('rcTable');if(h
   for(;offset<end;offset++){
    const d=eligible[offset];
    let x=rcCompareCache.get(d);
-   if(!x){const result=ehfUprCompare(d);x={d,result,state:receiptCompareState(d,result)};rcCompareCache.set(d,x)}
+   if(!x){const result=goldDailyAllocation(d,ehfUprCompare(d));x={d,result,state:receiptCompareState(d,result)};rcCompareCache.set(d,x)}
    computed.push(x);
   }
   if(offset<eligible.length){
@@ -1441,7 +1441,7 @@ function ehfReviewAll(){try{return JSON.parse(localStorage.getItem(ehfReviewKey)
 function ehfReviewGet(d){return ehfReviewAll()[ehfId(d)]||null}
 function ehfReviewSet(d,status,note){const all=ehfReviewAll();all[ehfId(d)]={status,note:String(note||'').trim(),checkedAt:new Date().toISOString()};localStorage.setItem(ehfReviewKey,JSON.stringify(all))}
 function ehfUprCompareDialog(d){
- const result=ehfUprCompare(d),dlg=document.createElement('dialog');dlg.className='sc-dialog';dlg.style.cssText='width:min(1150px,96vw);max-width:96vw;max-height:94vh;padding:22px';
+ const result=goldDailyAllocation(d,ehfUprCompare(d)),dlg=document.createElement('dialog');dlg.className='sc-dialog';dlg.style.cssText='width:min(1150px,96vw);max-width:96vw;max-height:94vh;padding:22px';
  const decision=ehfReviewGet(d);
  const fmt=n=>Number(n||0).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
  dlg.innerHTML='<h3>🔍 Didox № '+esc(d.f_no||'')+' ↔ UPR kirimlarini solishtirish</h3><p class="muted">Avval faktura raqami tekshiriladi. Raqam bo‘lmasa, STIRga bog‘langan ta’minotchining tegishli do‘konlaridagi kirimlar shtrix-kod, miqdor va summa bo‘yicha solishtiriladi. Narxlar QQS bilan yoki QQSsiz bo‘lsa, farq qo‘lda tekshiriladi.</p>'+
@@ -1637,6 +1637,12 @@ function dxMatchExcludeCircle(el){
 }
 let dxDisplayedMatches=new WeakMap();
 function dxPriceSimilarity(a,b){a=Number(a);b=Number(b);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0)return 0;if(Math.abs(a-b)<=0.01)return 1;return Math.min(a,b)/Math.max(a,b)}
+function goldDailyAllocation(d,result){
+ if(!result.goldCandidates||!result.rows.length||!result.rows.every(x=>x.matchBy==='MXIK / gramm'))return result;
+ const key=x=>String(x||'').replace(/\D/g,''),date=x=>uprDateISO(x.f_sana),docs=(dxDocs||[]).filter(x=>key(x.s_inn)===key(d.s_inn)&&key(x.b_inn)===key(d.b_inn)&&dxStatus(x).type!=='rejected'&&(x.lines||[]).some(l=>String(l.mxik||l.ikpu||'').trim().startsWith('07113002'))).sort((a,b)=>date(a).localeCompare(date(b))||String(a.f_no).localeCompare(String(b.f_no)));
+ const remaining=new Map();for(const doc of docs){const res=doc===d?result:ehfUprCompare(doc);const row=res.rows.find(x=>x.matchBy==='MXIK / gramm');if(!row)continue;let need=Number(row.didox)||0,used=0,value=0;const allocations=[];const candidates=(res.goldCandidates||[]).filter(x=>uprDateISO(x.date)<=date(doc)).sort((a,b)=>uprDateISO(a.date).localeCompare(uprDateISO(b.date)));for(const x of candidates){if(need<=0.0000001)break;const k=edoReceiptKey(x),g=uprGoldWeight(x).g*Number(x.qty);if(!remaining.has(k))remaining.set(k,g);const take=Math.min(need,remaining.get(k));if(take<=0)continue;remaining.set(k,remaining.get(k)-take);need-=take;used+=take;value+=g?take*Number(x.qty)*Number(x.price)/g:0;allocations.push({row:x,grams:take});}if(doc===d){const updated={...row,upr:used,diff:used-row.didox,uprTotal:value,amountDiff:value-row.didoxTotal,uprPrice:used?value/used:0,matched:Math.abs(used-row.didox)<0.0005};return {...result,goldAllocations:allocations,rows:[updated],matched:Number(updated.matched),reason:'Tilla: kunma-kun FIFO gramm taqsimoti (10 kun)'};}}
+ return result;
+}
 function dxMatchMetrics(r){
  const lines=r.rows||[],n=lines.length,hasCode=x=>!!(x.code&&x.uprCode&&x.code===x.uprCode);
  return {n,qty:lines.reduce((sum,x)=>{if(!hasCode(x))return sum;const a=Math.max(0,Number(x.didox)||0),b=Math.max(0,Number(x.upr)||0);return sum+(x.matchBy==='MXIK / gramm'?(Math.max(a,b)?Math.min(a,b)/Math.max(a,b):0):Math.abs(a-b)<0.000001?1:0)},0),price:lines.reduce((sum,x)=>sum+(hasCode(x)&&Number(x.didox)>0&&Number(x.upr)>0?dxPriceSimilarity(x.didoxPrice,x.uprPrice):0),0),linked:!!r.linked,gold:lines.some(x=>x.matchBy==='MXIK / gramm')};
@@ -1646,7 +1652,7 @@ function dxRefreshOne(d,g,gi,di,btn){
  btn.disabled=true;
  try{
   uprReceiptIndex=null;uprBarcodeIdCache=null;
-  const r=ehfUprCompare(d),m=dxMatchMetrics(r);dxMatchCache.set(d,r);dxDisplayedMatches.set(d,m);
+  const r=goldDailyAllocation(d,ehfUprCompare(d)),m=dxMatchMetrics(r);dxMatchCache.set(d,r);dxDisplayedMatches.set(d,m);
   const circle=(kind,p)=>dxMatchSetCircle(document.querySelector('[data-dx-match="'+kind+'-'+gi+'-'+di+'"]'),p,!m.linked?'unlinked':p===100&&m.n?'matched':'check',kind==='qty'?(m.gold?'Gramm':'Soni'):'Narx');
   circle('qty',m.n?100*m.qty/m.n:0);circle('price',m.n?100*m.price/m.n:0);
   const eligible=g.docs.filter(x=>dxStatus(x.d).type!=='rejected'),known=eligible.map(x=>dxDisplayedMatches.get(x.d)).filter(Boolean),rows=known.reduce((a,x)=>a+2*x.n,0),matched=known.reduce((a,x)=>a+x.qty+x.price,0),pct=rows?100*matched/rows:0;
@@ -1697,7 +1703,7 @@ function dxMatchAutoDraw(groups){
    const job=jobs[offset],t=totals.get(job.gi);
    try{
     let r=dxMatchCache.get(job.d);
-    if(!r){r=ehfUprCompare(job.d);dxMatchCache.set(job.d,r)}
+    if(!r){r=goldDailyAllocation(job.d,ehfUprCompare(job.d));dxMatchCache.set(job.d,r)}
     const m=dxMatchMetrics(r),n=m.n,qtyMatched=m.qty,priceMatched=m.price;
     const qtyPct=n?100*qtyMatched/n:0,pricePct=n?100*priceMatched/n:0;
     const state=p=>!r.linked?'unlinked':p===100&&n>0?'matched':'check';
