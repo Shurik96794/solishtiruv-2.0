@@ -1639,7 +1639,7 @@ let dxDisplayedMatches=new WeakMap();
 function dxPriceSimilarity(a,b){a=Number(a);b=Number(b);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0)return 0;if(Math.abs(a-b)<=0.01)return 1;return Math.min(a,b)/Math.max(a,b)}
 function dxMatchMetrics(r){
  const lines=r.rows||[],n=lines.length,hasCode=x=>!!(x.code&&x.uprCode&&x.code===x.uprCode);
- return {n,qty:lines.filter(x=>hasCode(x)&&Math.abs(Number(x.didox)-Number(x.upr))<(x.matchBy==='MXIK / gramm'?0.0005:0.000001)).length,price:lines.reduce((sum,x)=>sum+(hasCode(x)&&Number(x.didox)>0&&Number(x.upr)>0?dxPriceSimilarity(x.didoxPrice,x.uprPrice):0),0),linked:!!r.linked};
+ return {n,qty:lines.reduce((sum,x)=>{if(!hasCode(x))return sum;const a=Math.max(0,Number(x.didox)||0),b=Math.max(0,Number(x.upr)||0);return sum+(x.matchBy==='MXIK / gramm'?(Math.max(a,b)?Math.min(a,b)/Math.max(a,b):0):Math.abs(a-b)<0.000001?1:0)},0),price:lines.reduce((sum,x)=>sum+(hasCode(x)&&Number(x.didox)>0&&Number(x.upr)>0?dxPriceSimilarity(x.didoxPrice,x.uprPrice):0),0),linked:!!r.linked,gold:lines.some(x=>x.matchBy==='MXIK / gramm')};
 }
 function dxRefreshOne(d,g,gi,di,btn){
  if(dxStatus(d).type==='rejected')return;
@@ -1647,7 +1647,7 @@ function dxRefreshOne(d,g,gi,di,btn){
  try{
   uprReceiptIndex=null;uprBarcodeIdCache=null;
   const r=ehfUprCompare(d),m=dxMatchMetrics(r);dxMatchCache.set(d,r);dxDisplayedMatches.set(d,m);
-  const circle=(kind,p)=>dxMatchSetCircle(document.querySelector('[data-dx-match="'+kind+'-'+gi+'-'+di+'"]'),p,!m.linked?'unlinked':p===100&&m.n?'matched':'check',kind==='qty'?'Soni':'Narx');
+  const circle=(kind,p)=>dxMatchSetCircle(document.querySelector('[data-dx-match="'+kind+'-'+gi+'-'+di+'"]'),p,!m.linked?'unlinked':p===100&&m.n?'matched':'check',kind==='qty'?(m.gold?'Gramm':'Soni'):'Narx');
   circle('qty',m.n?100*m.qty/m.n:0);circle('price',m.n?100*m.price/m.n:0);
   const eligible=g.docs.filter(x=>dxStatus(x.d).type!=='rejected'),known=eligible.map(x=>dxDisplayedMatches.get(x.d)).filter(Boolean),rows=known.reduce((a,x)=>a+2*x.n,0),matched=known.reduce((a,x)=>a+x.qty+x.price,0),pct=rows?100*matched/rows:0;
   const state=known.some(x=>!x.linked)?'unlinked':known.length===eligible.length&&pct===100?'matched':'check';
@@ -1701,7 +1701,7 @@ function dxMatchAutoDraw(groups){
     const m=dxMatchMetrics(r),n=m.n,qtyMatched=m.qty,priceMatched=m.price;
     const qtyPct=n?100*qtyMatched/n:0,pricePct=n?100*priceMatched/n:0;
     const state=p=>!r.linked?'unlinked':p===100&&n>0?'matched':'check';
-    dxMatchSetCircle(document.querySelector('[data-dx-match="qty-'+job.gi+'-'+job.j+'"]'),qtyPct,state(qtyPct),'Soni');
+    dxMatchSetCircle(document.querySelector('[data-dx-match="qty-'+job.gi+'-'+job.j+'"]'),qtyPct,state(qtyPct),m.gold?'Gramm':'Soni');
     dxMatchSetCircle(document.querySelector('[data-dx-match="price-'+job.gi+'-'+job.j+'"]'),pricePct,state(pricePct),'Narx');
     dxDisplayedMatches.set(job.d,{n,qty:qtyMatched,price:priceMatched,linked:!!r.linked});t.rows+=2*n;t.matched+=qtyMatched+priceMatched;t.complete=t.complete&&r.complete;t.linked=t.linked&&!!r.linked;t.done++;
    }catch(err){console.warn('Didox moslik hisoblash xatosi',err);t.complete=false;t.done++}
@@ -1739,7 +1739,7 @@ function dxDraw(){
  root.innerHTML='<div class="dx-list-title"><b>📋 Ta’minotchilar reyestri</b><span>'+list.length+' ta’minotchi · '+docs.length+' faktura</span></div>'+
  '<div style="overflow:auto"><table><thead><tr><th>Ko‘rish</th><th>Ta’minotchi</th><th>STIR</th><th>Fakturalar</th><th>Jami summa</th><th>Moslik %</th><th>Holat</th></tr></thead><tbody>'+
  list.map((g,gi)=>'<tr><td><button class="secondary" data-dx-group="'+gi+'" title="Fakturalarni ochish" aria-label="Fakturalarni ochish">'+(dxOpenSuppliers.has(g.key)?'◉':'👁')+'</button></td><td><b>'+esc(g.name)+'</b></td><td>'+esc(g.inn)+'</td><td>'+g.docs.length+' ta</td><td>'+g.sum.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+'</td><td>'+dxMatchCircleHtml('supplier-'+gi)+'</td><td>'+dxGroupBadge(g)+'</td></tr>'+
- (dxOpenSuppliers.has(g.key)?'<tr><td colspan="7" style="padding:10px 16px;background:var(--surface,#f7f9fc)"><div style="overflow:auto"><table><thead><tr><th>Sana</th><th>Faktura №</th><th>Xaridor STIR</th><th>Didox holati</th><th>Tekshirish muddati</th><th>Summa</th><th>Ichki tekshiruv</th><th>Soni %</th><th>Narx %</th><th>Amallar</th></tr></thead><tbody>'+
+ (dxOpenSuppliers.has(g.key)?'<tr><td colspan="7" style="padding:10px 16px;background:var(--surface,#f7f9fc)"><div style="overflow:auto"><table><thead><tr><th>Sana</th><th>Faktura №</th><th>Xaridor STIR</th><th>Didox holati</th><th>Tekshirish muddati</th><th>Summa</th><th>Ichki tekshiruv</th><th>Soni / gramm %</th><th>Narx %</th><th>Amallar</th></tr></thead><tbody>'+
  g.docs.map((x,di)=>'<tr><td>'+esc(x.d.f_sana||'')+'</td><td>'+esc(x.d.f_no||'')+'</td><td>'+esc(x.d.b_inn||'')+'</td><td>'+dxStatusBadge(x.d)+'</td><td>'+dxDeadlineBadge(x.d,x.i)+'</td><td>'+esc(x.d.jami??'')+'</td><td>'+esc(ehfReviewGet(x.d)?.status||'Belgilanmagan')+'</td><td>'+dxMatchCircleHtml('qty-'+gi+'-'+di,true)+'</td><td>'+dxMatchCircleHtml('price-'+gi+'-'+di,true)+'</td><td><button class="secondary" data-dx-invoice="'+x.i+'">👁 Ko‘rish</button> <button class="primary" data-dx-compare="'+x.i+'" title="UPR bilan solishtirish" aria-label="UPR bilan solishtirish" style="font-size:19px;padding:8px 12px">🔍</button> <button class="secondary" data-dx-map="'+x.i+'" title="Shtrix-kod biriktirish" aria-label="Shtrix-kod biriktirish" style="font-size:19px;padding:8px 12px">▥</button> <button class="secondary" data-dx-refresh="'+gi+'-'+di+'" title="Faqat shu faktura mosligini yangilash" aria-label="Faktura mosligini yangilash" style="font-size:19px;padding:8px 12px" '+(dxStatus(x.d).type==='rejected'?'disabled':'')+'>↻</button></td></tr>').join('')+'</tbody></table></div></td></tr>':'')).join('')+'</tbody></table></div>';
  dxMatchAutoDraw(list);
  root.querySelectorAll('[data-dx-group]').forEach(btn=>btn.onclick=()=>{const g=list[Number(btn.dataset.dxGroup)];if(dxOpenSuppliers.has(g.key))dxOpenSuppliers.delete(g.key);else dxOpenSuppliers.add(g.key);dxDraw()});
