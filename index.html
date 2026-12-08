@@ -1120,7 +1120,11 @@ function invoiceStoreLinks(d){
 
  return storeLinks;
 }
-function invoiceReceiptStoreMatches(r,links){const n=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[–—]/g,'-').replace(/\s*-\s*/g,'-').replace(/\s+/g,' ').trim();return links.some(x=>r.storeId&&x.storeId?n(r.storeId)===n(x.storeId):!!n(r.store)&&n(r.store)===n(x.storeName));}
+function invoiceReceiptStoreMatches(r,links){
+ const n=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[–—]/g,'-').replace(/\s*-\s*/g,'-').replace(/\s+/g,' ').trim();
+ const branch=v=>n(v).replace(/\s+(filiali|filial|филиал|филиали)$/u,'').trim();
+ return links.some(x=>{if(r.storeId&&x.storeId)return n(r.storeId)===n(x.storeId);const a=branch(r.store),b=branch(x.storeName);return !!a&&a===b;});
+}
 function goldMxik(name,code=''){
  const n=String(name||'').normalize('NFKC').toLowerCase(),c=String(code||'').trim();
  const rules=[['07113002012000000:Zanjir',/(?:^|[^\p{L}])(?:zanjir|занжир|цепочка|цепь|цепочки)(?=$|[^\p{L}])/u],['07113002006000000',/(?:^|[^\p{L}])(?:bilaguzuk|bilak\s+uzuk|билагузук|билак\s+узук|браслет|braslet)(?=$|[^\p{L}])/u],['07113002001000000',/(?:^|[^\p{L}])(?:uzuk|узук|кольцо|кольца)(?=$|[^\p{L}])/u],['07113002002000000',/(?:^|[^\p{L}])(?:zirak|зирак|серьги)(?=$|[^\p{L}])/u],['07113002003000000',/(?:^|[^\p{L}])(?:колье|kolye)(?=$|[^\p{L}])/u],['07113002004000000',/(?:^|[^\p{L}])(?:kulon|кулон)(?=$|[^\p{L}])/u]];
