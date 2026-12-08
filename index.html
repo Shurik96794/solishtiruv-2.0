@@ -1131,7 +1131,7 @@ function goldInvoiceCompare(d,related,linked,targetDate){
  if(!expected.has(k))expected.set(k,{name:l.nm,qty:0,total:0});
  const e=expected.get(k);e.qty+=q+(pending?.q||0);e.total+=v+(pending?.v||0);pending=null;
  }if(pending)unsafe=true;
- const inv=uprInvoiceNorm(d.f_no),within=related.filter(r=>Math.abs(Date.parse(uprDateISO(r.date))-Date.parse(targetDate))<=30*86400000&&(!uprInvoiceNorm(uprInvoiceNumber(r))||uprInvoiceNorm(uprInvoiceNumber(r))===inv));
+ const inv=uprInvoiceNorm(d.f_no),within=related.filter(r=>(d.goldGroupDates||[targetDate]).some(dt=>Math.abs(Date.parse(uprDateISO(r.date))-Date.parse(dt))<=30*86400000)&&(!uprInvoiceNorm(uprInvoiceNumber(r))||(d.goldGroupInvoices||[inv]).includes(uprInvoiceNorm(uprInvoiceNumber(r)))));
  const exact=within.filter(r=>inv&&uprInvoiceNorm(uprInvoiceNumber(r))===inv),pool=exact.length?exact:within;
  const rows=[],selected=new Set();
  for(const [k,e] of expected){const a=pool.filter(r=>goldMxik(r.product,r.mxik||r.ikpu)===k&&uprGoldWeight(r)&&Number(r.qty)>0);a.forEach(r=>selected.add(r));const qty=a.reduce((n,r)=>n+uprGoldWeight(r).g*Number(r.qty),0),total=a.reduce((n,r)=>n+Number(r.qty)*Number(r.price),0);
@@ -1653,6 +1653,21 @@ function dxRefreshOne(d,g,gi,di,btn){
   btn.title='Moslik yangilandi';btn.textContent='✓';setTimeout(()=>{btn.textContent='↻';btn.title='Faqat shu faktura mosligini yangilash'},1200);
  }catch(e){alert('Solishtirish xatosi: '+e.message)}finally{btn.disabled=false}
 }
+function dxGoldGroupMetrics(g){
+ const docs=g.docs.map(x=>x.d).filter(d=>dxStatus(d).type!=='rejected');
+ const isGold=l=>{const c=String(l.mxik||l.ikpu||'').trim();return c==='07108001011000000'||c.startsWith('07113002')};
+ if(!docs.length||!docs.every(d=>(d.lines||[]).length&&d.lines.every(isGold)))return null;
+ const buyers=new Map();
+ for(const d of docs){const k=String(d.b_inn||'').replace(/\D/g,'');if(!k)return null;if(!buyers.has(k))buyers.set(k,[]);buyers.get(k).push(d)}
+ let expected=0,actual=0,matched=0,linked=true;
+ for(const ds of buyers.values()){
+ const dates=ds.map(d=>uprDateISO(d.f_sana)).filter(Boolean);
+ const result=ehfUprCompare({...ds[0],f_no:'',goldGroupDates:dates,goldGroupInvoices:ds.map(d=>uprInvoiceNorm(d.f_no)),lines:ds.flatMap(d=>d.lines)});
+ linked=linked&&result.linked;
+ for(const row of result.rows){const a=Math.max(0,Number(row.didox)||0),b=Math.max(0,Number(row.upr)||0);expected+=a;actual+=b;matched+=Math.min(a,b)}
+ }
+ return {percent:Math.max(expected,actual)?100*matched/Math.max(expected,actual):0,linked,expected,actual};
+}
 function dxMatchAutoDraw(groups){
  const token=++dxMatchToken;dxDisplayedMatches=new WeakMap();
  uprReceiptIndex=null;uprBarcodeIdCache=null;
@@ -1688,9 +1703,10 @@ function dxMatchAutoDraw(groups){
     dxMatchSetCircle(document.querySelector('[data-dx-match="price-'+job.gi+'-'+job.j+'"]'),pricePct,state(pricePct),'Narx');
     dxDisplayedMatches.set(job.d,{n,qty:qtyMatched,price:priceMatched,linked:!!r.linked});t.rows+=2*n;t.matched+=qtyMatched+priceMatched;t.complete=t.complete&&r.complete;t.linked=t.linked&&!!r.linked;t.done++;
    }catch(err){console.warn('Didox moslik hisoblash xatosi',err);t.complete=false;t.done++}
-   const percent=t.rows?100*t.matched/t.rows:0;
+   const gm=t.done===t.count?dxGoldGroupMetrics(groups[job.gi]):null;
+   const percent=gm?gm.percent:t.rows?100*t.matched/t.rows:0;
    const state=!t.linked?'unlinked':t.done===t.count&&t.rows>0&&t.matched===t.rows&&t.complete?'matched':'check';
-   dxMatchSetCircle(document.querySelector('[data-dx-match="supplier-'+job.gi+'"]'),percent,state,t.done<t.count?'Tekshirilmoqda':state==='matched'?'To‘liq mos':state==='unlinked'?'Bog‘lanmagan':'Tekshirish');
+   dxMatchSetCircle(document.querySelector('[data-dx-match="supplier-'+job.gi+'"]'),percent,state,t.done<t.count?'Tekshirilmoqda':gm?'Gramm mosligi':state==='matched'?'To‘liq mos':state==='unlinked'?'Bog‘lanmagan':'Tekshirish');
   }
   if(offset<jobs.length){if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:800});else setTimeout(run,30)}
  };
