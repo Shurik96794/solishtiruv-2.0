@@ -490,7 +490,7 @@ function oneCInvoiceInfo(id){
  dlg.innerHTML='<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><h3>📄 Faktura № '+esc(d.f_no)+'</h3><button class="secondary" id="onecInfoClose">✕ Yopish</button></div>'+
  '<p class="muted">Faktura sanasi: '+esc(d.f_sana||'—')+'</p>'+
  '<div class="onec-info-grid"><div><b>📦 Yetkazib beruvchi (kimdan kelgan)</b><p>'+esc(d.supplier||'Ma’lumot yo‘q')+'</p><small>STIR: '+esc(d.s_inn||'—')+'</small></div>'+
- '<div><b>🏢 Sotib oluvchi (qaysi MCHJga)</b><p>'+esc(d.buyer||'Ma’lumot yo‘q')+'</p><small>STIR: '+esc(d.b_inn||'—')+'</small></div></div>'+
+ '<div><b>🏢 Sotib oluvchi (qaysi MCHJga)</b><p>'+esc(d.buyer||'Ma’lumot yo‘q')+'</p><small>STIR: '+esc(d.b_inn||'—')+'</small>'+invoiceBuyerStoresHtml(d)+'</div></div>'+
  '<p><b>Mahsulot qatorlari:</b> '+(d.lines||[]).length+' ta</p><p><b>Jami summa:</b> '+money(total)+' so‘m</p>'+
  '<p class="muted">Ma’lumotlar Didox EHF reyestridan olingan. Haqiqiy 1C bazasiga yozilmagan.</p>';
  document.body.appendChild(dlg);dlg.querySelector('#onecInfoClose').onclick=()=>dlg.close();dlg.addEventListener('close',()=>dlg.remove());dlg.showModal();
@@ -1102,6 +1102,10 @@ function uprSupplierReceiptCandidates(names,ids){
  for(const id of ids)for(const x of uprReceiptIndex.byId.get(id)||[])out.add(x);
  return [...out];
 }
+function invoiceBuyerStoresHtml(d){
+ const inn=String(d.b_inn||'').replace(/\D/g,''),all=storeCompanyRows().filter(x=>inn&&String(x.inn||'').replace(/\D/g,'')===inn),selected=invoiceStoreLinks(d),names=xs=>[...new Set(xs.map(x=>String(x.storeName||x.storeId||'')).filter(Boolean))];const a=names(all),b=names(selected);
+ return '<div style="margin-top:8px;font-size:12px"><b>STIRga biriktirilgan do‘konlar ('+a.length+'):</b> '+(a.length?a.map(esc).join(', '):'Do‘kon–MCHJ spravochnikida bog‘lanmagan')+'<p><b>Faktura filiali:</b> '+(b.length===1?esc(b[0]):'Aniq belgilanmagan — tekshirish kerak')+'</p></div>';
+}
 function invoiceStoreLinks(d){
  const buyerInn=String(d.b_inn||'').replace(/\D/g,'');const allStoreLinks=storeCompanyRows();
  const mappedStores=buyerInn?allStoreLinks.filter(x=>String(x.inn||'').replace(/\D/g,'')===buyerInn):[];
@@ -1544,7 +1548,7 @@ function dxInvoiceDialog(d){
  dlg.innerHTML='<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><h3>Hisobvaraq-faktura № '+esc(d.f_no||'')+'</h3><button class="secondary" id="dxClose">✕ Yopish</button></div>'+
  '<p style="text-align:center"><b>'+esc(d.f_sana||'')+' sanadagi '+esc(d.f_no||'')+'-sonli hisobvaraq-faktura</b></p>'+
  '<p><b>Didox holati:</b> '+esc(status)+'</p>'+
- '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;margin:18px 0"><div><b>Yetkazib beruvchi</b><p>'+esc(d.supplier||'')+'</p><p>STIR: '+esc(d.s_inn||'')+'</p></div><div><b>Sotib oluvchi</b><p>'+esc(d.buyer||'')+'</p><p>STIR: '+esc(d.b_inn||'')+'</p></div></div>'+
+ '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px;margin:18px 0"><div><b>Yetkazib beruvchi</b><p>'+esc(d.supplier||'')+'</p><p>STIR: '+esc(d.s_inn||'')+'</p></div><div><b>Sotib oluvchi</b><p>'+esc(d.buyer||'')+'</p><p>STIR: '+esc(d.b_inn||'')+'</p>'+invoiceBuyerStoresHtml(d)+'</div></div>'+
  '<p><b>Shartnoma:</b> '+esc(d.sh_no||d.contract_no||'—')+' · '+esc(d.sh_sana||d.contract_date||'—')+'</p>'+
  '<div style="overflow:auto;max-height:55vh"><table><thead><tr><th>№</th><th>Mahsulot nomi</th><th>MXIK</th><th>Shtrix-kod</th><th>O‘lchov birligi</th><th>Miqdor</th><th>Birlik narxi (QQS bilan)</th><th>Jami (QQS bilan)</th></tr></thead><tbody>'+
  (d.lines||[]).map((l,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(l.nm||'')+'</td><td>'+esc(l.mxik||'')+'</td><td data-dx-barcode="'+i+'">'+esc(tasnifBarcode13(l.bar||l.barcode)?String(l.bar||l.barcode):'—')+'</td><td>'+esc(l.unit||'')+'</td><td>'+esc(l.q??'')+'</td><td>'+money(l.u)+'</td><td>'+money(l.sum_q)+'</td></tr>').join('')+
