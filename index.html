@@ -1159,7 +1159,14 @@ function ehfUprCompare(d){
   if(id&&knownIds.has(id))return branchIds.has(id);
   return !!name&&branchNames.has(name);
  }):[];
- if((d.lines||[]).length&&(d.lines||[]).every(l=>String(l.mxik||l.ikpu||'').trim()==='07108001011000000'||goldMxik(l.nm,l.mxik||l.ikpu)))return goldInvoiceCompare(d,related,linked,uprDateISO(d.f_sana));
+ const goldLines=(d.lines||[]).filter(l=>{const c=String(l.mxik||l.ikpu||'').trim();return c==='07108001011000000'||c.startsWith('07113002')});
+ if(goldLines.length){
+  const gold=goldInvoiceCompare({...d,lines:goldLines},related,linked,uprDateISO(d.f_sana));
+  const ordinary=(d.lines||[]).filter(l=>!goldLines.includes(l));
+  if(!ordinary.length)return gold;
+  const rest=ehfUprCompare({...d,lines:ordinary});
+  return {...rest,rows:[...gold.rows,...rest.rows],matched:gold.matched+rest.matched,uprCount:gold.uprCount+rest.uprCount,complete:false,reason:gold.reason+'; '+rest.reason,method:'Tilla: MXIK / gramm; boshqa tovarlar: shtrix-kod'};
+ }
  const expectedRaw=(d.lines||[]).map(l=>({
   name:String(l.nm||'').trim(),
   code:invoiceVerifiedBarcode(l,d.s_inn),
@@ -1630,7 +1637,7 @@ let dxDisplayedMatches=new WeakMap();
 function dxPriceSimilarity(a,b){a=Number(a);b=Number(b);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0)return 0;if(Math.abs(a-b)<=0.01)return 1;return Math.min(a,b)/Math.max(a,b)}
 function dxMatchMetrics(r){
  const lines=r.rows||[],n=lines.length,hasCode=x=>!!(x.code&&x.uprCode&&x.code===x.uprCode);
- return {n,qty:lines.filter(x=>hasCode(x)&&Math.abs(Number(x.didox)-Number(x.upr))<0.000001).length,price:lines.reduce((sum,x)=>sum+(hasCode(x)&&Number(x.didox)>0&&Number(x.upr)>0?dxPriceSimilarity(x.didoxPrice,x.uprPrice):0),0),linked:!!r.linked};
+ return {n,qty:lines.filter(x=>hasCode(x)&&Math.abs(Number(x.didox)-Number(x.upr))<(x.matchBy==='MXIK / gramm'?0.0005:0.000001)).length,price:lines.reduce((sum,x)=>sum+(hasCode(x)&&Number(x.didox)>0&&Number(x.upr)>0?dxPriceSimilarity(x.didoxPrice,x.uprPrice):0),0),linked:!!r.linked};
 }
 function dxRefreshOne(d,g,gi,di,btn){
  if(dxStatus(d).type==='rejected')return;
