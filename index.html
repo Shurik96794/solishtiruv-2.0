@@ -1116,6 +1116,30 @@ function invoiceStoreLinks(d){
  return storeLinks;
 }
 function invoiceReceiptStoreMatches(r,links){const n=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[–—]/g,'-').replace(/\s*-\s*/g,'-').replace(/\s+/g,' ').trim();return links.some(x=>r.storeId&&x.storeId?n(r.storeId)===n(x.storeId):!!n(r.store)&&n(r.store)===n(x.storeName));}
+function goldMxik(name,code=''){
+ const n=String(name||'').normalize('NFKC').toLowerCase(),c=String(code||'').trim();
+ const rules=[['07113002006000000',/(?:^|[^\p{L}])(?:bilaguzuk|bilak\s+uzuk|билагузук|билак\s+узук|браслет|braslet)(?=$|[^\p{L}])/u],['07113002001000000',/(?:^|[^\p{L}])(?:uzuk|узук|кольцо|кольца)(?=$|[^\p{L}])/u],['07113002002000000',/(?:^|[^\p{L}])(?:zirak|зирак|серьги)(?=$|[^\p{L}])/u],['07113002003000000',/(?:^|[^\p{L}])(?:колье|kolye)(?=$|[^\p{L}])/u],['07113002004000000',/(?:^|[^\p{L}])(?:kulon|кулон)(?=$|[^\p{L}])/u]];
+ if(c&&c!=='07113002012000000')return rules.some(r=>r[0]===c)?c:'';
+ return rules.find(r=>r[1].test(n))?.[0]||'';
+}
+function goldInvoiceCompare(d,related,linked,targetDate){
+ const lines=d.lines||[],raw='07108001011000000',code=l=>String(l.mxik||l.ikpu||'').trim(),expected=new Map();let pending=null,unsafe=false;
+ for(const l of lines){const c=code(l),q=Number(l.q),v=Number(l.sum_q);
+ if(!Number.isFinite(q)||!Number.isFinite(v)||q<=0){unsafe=true;continue}
+ if(c===raw){if(pending)unsafe=true;pending={q,v};continue}
+ const k=goldMxik(l.nm,c);if(!k){unsafe=true;pending=null;continue}
+ if(!expected.has(k))expected.set(k,{name:l.nm,qty:0,total:0});
+ const e=expected.get(k);e.qty+=q+(pending?.q||0);e.total+=v+(pending?.v||0);pending=null;
+ }if(pending)unsafe=true;
+ const inv=uprInvoiceNorm(d.f_no),within=related.filter(r=>Math.abs(Date.parse(uprDateISO(r.date))-Date.parse(targetDate))<=30*86400000&&(!uprInvoiceNorm(uprInvoiceNumber(r))||uprInvoiceNorm(uprInvoiceNumber(r))===inv));
+ const exact=within.filter(r=>inv&&uprInvoiceNorm(uprInvoiceNumber(r))===inv),pool=exact.length?exact:within;
+ const rows=[],selected=new Set();
+ for(const [k,e] of expected){const a=pool.filter(r=>goldMxik(r.product,r.mxik||r.ikpu)===k&&uprGoldWeight(r)&&Number(r.qty)>0);a.forEach(r=>selected.add(r));const qty=a.reduce((n,r)=>n+uprGoldWeight(r).g*Number(r.qty),0),total=a.reduce((n,r)=>n+Number(r.qty)*Number(r.price),0);
+ rows.push({name:e.name,uprName:a.map(r=>r.product).slice(0,3).join('; '),code:k,uprCode:k,didox:e.qty,upr:qty,diff:qty-e.qty,didoxPrice:e.total/e.qty,uprPrice:qty?total/qty:0,priceDiff:(qty?total/qty:0)-e.total/e.qty,didoxTotal:e.total,uprTotal:total,amountDiff:total-e.total,stores:[...new Set(a.map(r=>r.store))],dates:[...new Set(a.map(r=>uprDateISO(r.date)))],matchBy:'MXIK / gramm',barcodeConflict:false,matched:Math.abs(qty-e.qty)<0.0005&&Math.abs(total-e.total)<0.01});
+ }
+ const candidates=[...selected],matched=rows.filter(r=>r.matched).length;
+ return {linked:linked.length>0,linkedNames:linked.map(x=>x.name),uprCount:candidates.length,rows,matched,complete:false,reason:unsafe?'Tilla: xomashyo yoki MXIK noaniq — tekshirish kerak':'Tilla: MXIK va gramm bo‘yicha hisoblandi; fakturaga biriktirishdan oldin tekshiring',method:'MXIK → gramm → STIR → 30 kun',stores:[...new Set(candidates.map(r=>r.store))],dates:[...new Set(candidates.map(r=>uprDateISO(r.date)))],targetDate};
+}
 function ehfUprCompare(d){
  const invoice=uprInvoiceNorm(d.f_no),inn=String(d.s_inn||'').replace(/\D/g,'');
  const linkedIds=new Set(supplierEntities().filter(x=>String(x.inn||'').replace(/\D/g,'')===inn).map(x=>String(x.supplierId)));
@@ -1135,6 +1159,7 @@ function ehfUprCompare(d){
   if(id&&knownIds.has(id))return branchIds.has(id);
   return !!name&&branchNames.has(name);
  }):[];
+ if((d.lines||[]).length&&(d.lines||[]).every(l=>String(l.mxik||l.ikpu||'').trim()==='07108001011000000'||goldMxik(l.nm,l.mxik||l.ikpu)))return goldInvoiceCompare(d,related,linked,uprDateISO(d.f_sana));
  const expectedRaw=(d.lines||[]).map(l=>({
   name:String(l.nm||'').trim(),
   code:invoiceVerifiedBarcode(l,d.s_inn),
