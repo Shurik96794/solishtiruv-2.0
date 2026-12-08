@@ -1136,13 +1136,16 @@ function goldProductMxik(name,code=''){
  return (rules.find(r=>r[1].test(n))?.[0]||( /(?:^|[^\p{L}])(?:baldoq|балдоқ|балдок)(?=$|[^\p{L}])/u.test(n)?'07113002002000000':'' )).split(':')[0];
 }
 function goldInvoiceCompare(d,related,linked,targetDate){
- const lines=d.lines||[],raw='07108001011000000',code=l=>String(l.mxik||l.ikpu||'').trim(),expected=new Map();let pending=null,unsafe=false;
- for(const l of lines){const c=code(l),q=Number(l.q),v=Number(l.sum_q);
- if(!Number.isFinite(q)||!Number.isFinite(v)||q<=0){unsafe=true;continue}
- if(c===raw){if(pending)unsafe=true;pending={q,v};continue}
+ const lines=d.lines||[],raw='07108001011000000',code=l=>String(l.mxik||l.ikpu||'').trim(),expected=new Map(),goldPairs=[],seen=new Set();let pending=null,unsafe=false;
+ for(const l of lines){const id=l.line_id??l.lineId??l.product_row_id;if(id!=null&&String(id)!==''){if(seen.has(String(id))){unsafe=true;continue;}seen.add(String(id));}
+ const c=code(l),q=Number(String(l.q??'').replace(',','.')),v=Number(l.sum_q);
+ if(!Number.isFinite(q)||!Number.isFinite(v)||q<=0){unsafe=true;pending=null;continue}
+ if(c===raw){if(pending)unsafe=true;pending={q,v,name:l.nm};continue}
  const k=goldMxik(l.nm,c);if(!k){unsafe=true;pending=null;continue}
+ const weight=q+(pending?.q||0),value=v+(pending?.v||0);
+ goldPairs.push({name:l.nm,mxik:c,grams:weight,total:value,rawGrams:pending?.q||0,finishedGrams:q});
  if(!expected.has(k))expected.set(k,{name:'Jami tilla / zargarlik buyumlari',qty:0,total:0});
- const e=expected.get(k);e.qty+=q+(pending?.q||0);e.total+=v+(pending?.v||0);pending=null;
+ const e=expected.get(k);e.qty+=weight;e.total+=value;pending=null;
  }if(pending)unsafe=true;
  const inv=uprInvoiceNorm(d.f_no),within=related.filter(r=>(d.goldGroupDates||[targetDate]).some(dt=>Math.abs(Date.parse(uprDateISO(r.date))-Date.parse(dt))<=10*86400000));
  const exact=within.filter(r=>inv&&uprInvoiceNorm(uprInvoiceNumber(r))===inv),pool=within;
@@ -1151,7 +1154,7 @@ function goldInvoiceCompare(d,related,linked,targetDate){
  rows.push({name:e.name,uprName:a.map(r=>r.product).slice(0,3).join('; '),code:k.replace(':Zanjir',' · Zanjir'),uprCode:k.replace(':Zanjir',' · Zanjir'),didox:e.qty,upr:qty,diff:qty-e.qty,didoxPrice:e.total/e.qty,uprPrice:qty?total/qty:0,priceDiff:(qty?total/qty:0)-e.total/e.qty,didoxTotal:e.total,uprTotal:total,amountDiff:total-e.total,stores:[...new Set(a.map(r=>r.store))],dates:[...new Set(a.map(r=>uprDateISO(r.date)))],matchBy:'MXIK / gramm',barcodeConflict:false,matched:Math.abs(qty-e.qty)<0.0005&&Math.abs(total-e.total)<0.01});
  }
  const candidates=[...selected],matched=rows.filter(r=>r.matched).length;
- return {linked:linked.length>0,linkedNames:linked.map(x=>x.name),uprCount:candidates.length,goldCandidates:candidates,goldExact:!unsafe&&!!inv&&exact.length>0&&rows.length>0&&rows.every(r=>r.matched),rows,matched,complete:false,reason:unsafe?'Tilla: xomashyo yoki MXIK noaniq — tekshirish kerak':'Tilla: MXIK va gramm bo‘yicha hisoblandi; fakturaga biriktirishdan oldin tekshiring',method:'Tilla guruhi → gramm → STIR → 10 kun',stores:[...new Set(candidates.map(r=>r.store))],dates:[...new Set(candidates.map(r=>uprDateISO(r.date)))],targetDate};
+ return {linked:linked.length>0,linkedNames:linked.map(x=>x.name),uprCount:candidates.length,goldCandidates:candidates,goldPairs,goldUnsafe:unsafe,goldExact:!unsafe&&!!inv&&exact.length>0&&rows.length>0&&rows.every(r=>r.matched),rows,matched,complete:false,reason:unsafe?'Tilla: xomashyo yoki MXIK noaniq — tekshirish kerak':'Tilla: MXIK va gramm bo‘yicha hisoblandi; fakturaga biriktirishdan oldin tekshiring',method:'Tilla guruhi → gramm → STIR → 10 kun',stores:[...new Set(candidates.map(r=>r.store))],dates:[...new Set(candidates.map(r=>uprDateISO(r.date)))],targetDate};
 }
 function ehfUprCompare(d){
  const invoice=uprInvoiceNorm(d.f_no),inn=String(d.s_inn||'').replace(/\D/g,'');
@@ -1178,7 +1181,7 @@ function ehfUprCompare(d){
   const ordinary=(d.lines||[]).filter(l=>!goldLines.includes(l));
   if(!ordinary.length)return gold;
   const rest=ehfUprCompare({...d,lines:ordinary});
-  return {...rest,goldCandidates:gold.goldCandidates,goldExact:gold.goldExact,rows:[...gold.rows,...rest.rows],matched:gold.matched+rest.matched,uprCount:gold.uprCount+rest.uprCount,complete:false,reason:gold.reason+'; '+rest.reason,method:'Tilla: MXIK / gramm; boshqa tovarlar: shtrix-kod'};
+  return {...rest,goldCandidates:gold.goldCandidates,goldPairs:gold.goldPairs,goldUnsafe:gold.goldUnsafe,goldExact:gold.goldExact,rows:[...gold.rows,...rest.rows],matched:gold.matched+rest.matched,uprCount:gold.uprCount+rest.uprCount,complete:false,reason:gold.reason+'; '+rest.reason,method:'Tilla: MXIK / gramm; boshqa tovarlar: shtrix-kod'};
  }
  const expectedRaw=(d.lines||[]).map(l=>({
   name:String(l.nm||'').trim(),
