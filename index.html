@@ -1675,9 +1675,9 @@ function dxRefreshOne(d,g,gi,di,btn){
   const r=goldDailyAllocation(d,ehfUprCompare(d)),m=dxMatchMetrics(r);dxMatchCache.set(d,r);dxDisplayedMatches.set(d,m);
   const circle=(kind,p)=>dxMatchSetCircle(document.querySelector('[data-dx-match="'+kind+'-'+gi+'-'+di+'"]'),p,!m.linked?'unlinked':p===100&&m.n?'matched':'check',kind==='qty'?(m.gold?'Gramm':'Soni'):'Narx');
   circle('qty',m.n?100*m.qty/m.n:0);circle('price',m.n?100*m.price/m.n:0);
-  const eligible=g.docs.filter(x=>dxStatus(x.d).type!=='rejected'),known=eligible.map(x=>dxDisplayedMatches.get(x.d)).filter(Boolean),rows=known.reduce((a,x)=>a+2*x.n,0),matched=known.reduce((a,x)=>a+x.qty+x.price,0),pct=rows?100*matched/rows:0;
-  const state=known.some(x=>!x.linked)?'unlinked':known.length===eligible.length&&pct===100?'matched':'check';
-  dxMatchSetCircle(document.querySelector('[data-dx-match="supplier-'+gi+'"]'),pct,state,known.length<eligible.length?'Tekshirilmoqda':state==='matched'?'To‘liq mos':state==='unlinked'?'Bog‘lanmagan':'Tekshirish');
+  const eligible=g.docs.filter(x=>dxStatus(x.d).type!=='rejected'),known=eligible.map(x=>dxDisplayedMatches.get(x.d)).filter(Boolean),rows=known.reduce((a,x)=>a+2*x.n,0),matched=known.reduce((a,x)=>a+x.qty+x.price,0),gm=dxGoldGroupMetrics(g),pct=gm?gm.percent:rows?100*matched/rows:0;
+  const state=gm?(!gm.linked?'unlinked':gm.done===gm.count&&pct>=99.995?'matched':'check'):known.some(x=>!x.linked)?'unlinked':known.length===eligible.length&&pct===100?'matched':'check';
+  dxMatchSetCircle(document.querySelector('[data-dx-match="supplier-'+gi+'"]'),pct,state,known.length<eligible.length?'Tekshirilmoqda':gm?'Faktura grammi qoplanishi':state==='matched'?'To‘liq mos':state==='unlinked'?'Bog‘lanmagan':'Tekshirish');
   btn.title='Moslik yangilandi';btn.textContent='✓';setTimeout(()=>{btn.textContent='↻';btn.title='Faqat shu faktura mosligini yangilash'},1200);
  }catch(e){alert('Solishtirish xatosi: '+e.message)}finally{btn.disabled=false}
 }
@@ -1685,16 +1685,9 @@ function dxGoldGroupMetrics(g){
  const docs=g.docs.map(x=>x.d).filter(d=>dxStatus(d).type!=='rejected');
  const isGold=l=>{const c=String(l.mxik||l.ikpu||'').trim();return c==='07108001011000000'||c.startsWith('07113002')};
  if(!docs.length||!docs.every(d=>(d.lines||[]).length&&d.lines.every(isGold)))return null;
- const buyers=new Map();
- for(const d of docs){const k=String(d.b_inn||'').replace(/\D/g,'');if(!k)return null;if(!buyers.has(k))buyers.set(k,[]);buyers.get(k).push(d)}
- let expected=0,actual=0,matched=0,linked=true;
- for(const ds of buyers.values()){
- const dates=ds.map(d=>uprDateISO(d.f_sana)).filter(Boolean);
- const result=ehfUprCompare({...ds[0],f_no:'',goldGroupDates:dates,goldGroupInvoices:ds.map(d=>uprInvoiceNorm(d.f_no)),lines:ds.flatMap(d=>d.lines)});
- linked=linked&&result.linked;
- for(const row of result.rows){const a=Math.max(0,Number(row.didox)||0),b=Math.max(0,Number(row.upr)||0);expected+=a;actual+=b;matched+=Math.min(a,b)}
- }
- return {percent:Math.max(expected,actual)?100*matched/Math.max(expected,actual):0,linked,expected,actual,matched};
+ let expected=0,matched=0,linked=true,done=0;
+ for(const d of docs){const r=dxMatchCache.get(d);if(!r)continue;done++;linked=linked&&r.linked;for(const x of r.rows||[]){if(x.matchBy!=='MXIK / gramm')continue;const a=Math.max(0,Number(x.didox)||0),b=Math.max(0,Number(x.upr)||0);expected+=a;matched+=Math.min(a,b);}}
+ return {percent:expected?100*matched/expected:0,expected,matched,linked,done,count:docs.length};
 }
 function dxMatchAutoDraw(groups){
  const token=++dxMatchToken;dxDisplayedMatches=new WeakMap();
@@ -1731,10 +1724,10 @@ function dxMatchAutoDraw(groups){
     dxMatchSetCircle(document.querySelector('[data-dx-match="price-'+job.gi+'-'+job.j+'"]'),pricePct,state(pricePct),'Narx');
     dxDisplayedMatches.set(job.d,{n,qty:qtyMatched,price:priceMatched,linked:!!r.linked});t.rows+=2*n;t.matched+=qtyMatched+priceMatched;t.complete=t.complete&&r.complete;t.linked=t.linked&&!!r.linked;t.done++;
    }catch(err){console.warn('Didox moslik hisoblash xatosi',err);t.complete=false;t.done++}
-   const gm=t.done===t.count?dxGoldGroupMetrics(groups[job.gi]):null;
+   const gm=dxGoldGroupMetrics(groups[job.gi]);
    const percent=gm?gm.percent:t.rows?100*t.matched/t.rows:0;
-   const state=!t.linked?'unlinked':t.done===t.count&&t.rows>0&&t.matched===t.rows&&t.complete?'matched':'check';
-   dxMatchSetCircle(document.querySelector('[data-dx-match="supplier-'+job.gi+'"]'),percent,state,t.done<t.count?'Tekshirilmoqda':gm?(!gm.linked?'STIR bog‘lanmagan':!gm.expected?'Didox gramm yo‘q':!gm.actual?'UPR gramm topilmadi':'Gramm mosligi'):state==='matched'?'To‘liq mos':state==='unlinked'?'Bog‘lanmagan':'Tekshirish');
+   const state=gm?(!gm.linked?'unlinked':gm.done===gm.count&&gm.percent>=99.995?'matched':'check'):!t.linked?'unlinked':t.done===t.count&&t.rows>0&&t.matched===t.rows&&t.complete?'matched':'check';
+   dxMatchSetCircle(document.querySelector('[data-dx-match="supplier-'+job.gi+'"]'),percent,state,t.done<t.count?'Tekshirilmoqda':gm?(!gm.linked?'STIR bog‘lanmagan':!gm.expected?'Didox gramm yo‘q':'Faktura grammi qoplanishi'):state==='matched'?'To‘liq mos':state==='unlinked'?'Bog‘lanmagan':'Tekshirish');
   }
   if(offset<jobs.length){if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:800});else setTimeout(run,30)}
  };
