@@ -1113,7 +1113,8 @@ function invoiceStoreLinks(d){
  const explicit=storeToken(d.storeName||d.store||'');
  const invoiceText=storeToken(d.f_no);
  const distinct=new Map(mappedStores.map(x=>[storeToken(x.storeName)||String(x.storeId||''),x]));
- const branchToken=v=>storeToken(v).replace(/[қўғҳ]/g,ch=>({қ:'к',ў:'у',ғ:'г',ҳ:'х'}[ch])).replace(/[а-яё]/g,ch=>({а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'x',ц:'ts',ч:'ch',ш:'sh',щ:'sh',ъ:'',ы:'i',ь:'',э:'e',ю:'yu',я:'ya'}[ch]||ch)).replace(/['’‘ʻʼ]/g,'').replace(/\b(filiali|filial|ishonch)\b/g,'').replace(/[^a-z0-9]/g,'');const named=[...distinct.keys()].filter(n=>n&&(explicit?branchToken(explicit)===branchToken(n):branchToken(n).length>=4&&branchToken(invoiceText).includes(branchToken(n))));
+ const branchToken=v=>storeToken(v).replace(/[қўғҳ]/g,ch=>({қ:'к',ў:'у',ғ:'г',ҳ:'х'}[ch])).replace(/[а-яё]/g,ch=>({а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'x',ц:'ts',ч:'ch',ш:'sh',щ:'sh',ъ:'',ы:'i',ь:'',э:'e',ю:'yu',я:'ya'}[ch]||ch)).replace(/['’‘ʻʼ]/g,'').replace(/\b(filiali|filial|ishonch|filialı)\b/g,'').replace(/[^a-z]/g,'').replace(/q/g,'k').replace(/pataabad|paxtaobod|pakhtaobod|pahtaobod/g,'pataobod').replace(/uchkuprik/g,'uchkoprik').replace(/kukan/g,'kukon');
+ const named=[...distinct.keys()].filter(n=>{const k=branchToken(n),v=branchToken(explicit||invoiceText);return k.length>=4&&(v===k||v.includes(k)||k.includes(v)&&v.length>=4)});
  const selectedStore=named.length===1?named[0]:!explicit&&named.length===0&&distinct.size===1?[...distinct.keys()][0]:'';
  const storeLinks=selectedStore?mappedStores.filter(x=>(storeToken(x.storeName)||String(x.storeId||''))===selectedStore):!explicit&&named.length===0?mappedStores:[];
 
@@ -1711,7 +1712,7 @@ function dxMatchAutoDraw(groups){
     const m=dxMatchMetrics(r),n=m.n,qtyMatched=m.qty,priceMatched=m.price;
     const qtyPct=n?100*qtyMatched/n:0,pricePct=n?100*priceMatched/n:0;
     const state=p=>!r.linked?'unlinked':p===100&&n>0?'matched':'check';
-    dxMatchSetCircle(document.querySelector('[data-dx-match="qty-'+job.gi+'-'+job.j+'"]'),qtyPct,state(qtyPct),m.gold?'Gramm':'Soni');
+    dxMatchSetCircle(document.querySelector('[data-dx-match="qty-'+job.gi+'-'+job.j+'"]'),qtyPct,state(qtyPct),m.gold?'Gramm':'Soni');const indicator=document.querySelector('[data-dx-match="qty-'+job.gi+'-'+job.j+'"]');if(m.gold&&indicator){indicator.title=r.reason||indicator.title;if(qtyPct===0){const note=document.createElement('div');note.style.cssText='font-size:10px;max-width:130px;color:#a33;text-align:center';note.textContent=r.reason||'Gramm aniqlanmadi';const cell=indicator.parentElement;cell.querySelector('[data-gold-reason]')?.remove();note.dataset.goldReason='1';cell.appendChild(note)}}
     dxMatchSetCircle(document.querySelector('[data-dx-match="price-'+job.gi+'-'+job.j+'"]'),pricePct,state(pricePct),'Narx');
     dxDisplayedMatches.set(job.d,{n,qty:qtyMatched,price:priceMatched,linked:!!r.linked});t.rows+=2*n;t.matched+=qtyMatched+priceMatched;t.complete=t.complete&&r.complete;t.linked=t.linked&&!!r.linked;t.done++;
    }catch(err){console.warn('Didox moslik hisoblash xatosi',err);t.complete=false;t.done++}
