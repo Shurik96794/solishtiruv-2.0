@@ -2488,14 +2488,15 @@ nav.insertBefore(b,document.getElementById('nav'));
 const panel=document.createElement('dialog');panel.style.cssText='width:min(760px,94vw);max-height:85vh;border:1px solid #ccd6df;border-radius:14px;padding:24px;color:#17263b';
 panel.innerHTML='<h2>✦ Solishtiruv AI</h2><p>Joriy brauzerdagi ma’lumotlar asosida tahlil. Server AI ulanishi alohida sozlanadi.</p><div id="sai-log" style="white-space:pre-wrap;max-height:45vh;overflow:auto"></div><form id="sai-form"><textarea id="sai-q" required maxlength="2000" placeholder="Didoxda nechta faktura bor?" style="width:100%;min-height:80px"></textarea><label><input type="checkbox" id="sai-cloud"> OpenAI orqali tahlil</label> <button type="submit">Yuborish</button> <button type="button" id="sai-close">Yopish</button></form>';
 document.body.append(panel);b.onclick=()=>panel.showModal();panel.querySelector('#sai-close').onclick=()=>panel.close();
+let aiSessionPassword='';
 const log=panel.querySelector('#sai-log');function say(w,t){const p=document.createElement('p');p.textContent=w+': '+t;log.append(p);log.scrollTop=log.scrollHeight;}
 panel.querySelector('form').onsubmit=async e=>{e.preventDefault();const q=panel.querySelector('textarea').value.trim();if(!q)return;const submit=panel.querySelector('[type=submit]');submit.disabled=true;say('Siz',q);try{
 const docs=Array.isArray(dxDocs)?dxDocs:[],unique=new Map(docs.map(d=>[ehfId(d),d])),rows=[...unique.values()],status={};for(const d of rows){const s=dxStatus(d).type;status[s]=(status[s]||0)+1;}
 const snapshot={source:'Joriy brauzer, barcha yuklangan davrlar',didox:{documents:rows.length,product_lines:rows.reduce((n,d)=>n+(Array.isArray(d.lines)?d.lines.length:0),0),status},upr_receipt_rows:Array.isArray(records[3])?records[3].length:null};
 const local='Joriy brauzer (barcha yuklangan davrlar): Didox fakturalari '+snapshot.didox.documents+' ta; mahsulot satrlari '+snapshot.didox.product_lines+' ta; imzolangan '+(status.signed||0)+' ta; kutilmoqda '+(status.pending||0)+' ta; rad etilgan '+(status.rejected||0)+' ta; UPR kirim satrlari '+snapshot.upr_receipt_rows+' ta. Bu mahsulot donasi yoki noyob nomenklatura soni emas.';
 if(!panel.querySelector('#sai-cloud').checked){say('Mahalliy hisobot',local);say('Izoh','OpenAI ulanmagan rejim: savolga mos erkin tahlil emas, umumiy statistika.');return;}
-const password=prompt('AI server kirish paroli');if(!password)return;
-const res=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+password},body:JSON.stringify({question:q,snapshot})});const data=await res.json();say('AI',res.ok?data.answer:(data.error||'AI server xatosi'));
+const password=aiSessionPassword||prompt('AI server kirish paroli (bir marta)');if(!password)return;
+const res=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+password},body:JSON.stringify({question:q,snapshot})});const data=await res.json();if(res.ok)aiSessionPassword=password;else if(res.status===403)aiSessionPassword='';say('AI',res.ok?data.answer:(data.error||'AI server xatosi'));
 }catch(e){say('AI','AI backend bilan aloqa yo‘q. Administrator server sozlamalarini tekshirishi kerak.');}finally{submit.disabled=false;panel.querySelector('textarea').value='';}};
 })();
 </script></body></html>
