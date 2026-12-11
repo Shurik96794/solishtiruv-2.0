@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 module.exports = async function(req,res){
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='POST')return res.status(405).json({error:'POST required'});
- const key=process.env.OPENAI_API_KEY, secret=process.env.AI_ACCESS_PASSWORD, model=process.env.OPENAI_MODEL;
+ const key=process.env.OPENAI_API_KEY, secret=process.env.AI_ACCESS_PASSWORD, model=process.env.OPENAI_MODEL||'gpt-6.1-terra';
  if(!key||!secret||!model)return res.status(503).json({error:'AI server sozlamalari yetishmaydi'});
  const hash=x=>crypto.createHash('sha256').update(x).digest();
  if(!crypto.timingSafeEqual(hash(String(req.headers.authorization||'')),hash('Bearer '+secret)))return res.status(403).json({error:'Ruxsat yo‘q'});
