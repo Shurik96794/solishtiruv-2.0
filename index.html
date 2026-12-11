@@ -2480,4 +2480,19 @@ function downloadData(name,data,type){let u=URL.createObjectURL(new Blob([data],
 Promise.all([loadTasnifMatches(),loadLargeData()]).catch(e=>console.error('Nomenklatura bazasi',e)).then(()=>{render();
 tasnifSoliqLoad();
 return Promise.all([uprLoad(),barcodeLoad()]).then(()=>syncUprBarcodeCatalog(records[3]||[])).then(()=>{if(active===8)drawBarcodeTable();if(active===3)drawRows()}).catch(e=>console.error('Shtrix katalog sinxronlash',e));});
+</script><script>
+(function(){
+const nav=document.querySelector('aside');
+const b=document.createElement('button');b.textContent='✦ Solishtiruv AI';b.style.cssText='display:block;width:100%;margin:0 0 12px;padding:12px;background:#176b55;color:white;border:0;border-radius:8px;font-weight:bold;cursor:pointer';
+nav.insertBefore(b,document.getElementById('nav'));
+const panel=document.createElement('dialog');panel.style.cssText='width:min(760px,94vw);max-height:85vh;border:1px solid #ccd6df;border-radius:14px;padding:24px;color:#17263b';
+panel.innerHTML='<h2>✦ Solishtiruv AI</h2><p>Joriy brauzerdagi ma’lumotlar asosida tahlil. Server AI ulanishi alohida sozlanadi.</p><div id="sai-log" style="white-space:pre-wrap;max-height:45vh;overflow:auto"></div><form id="sai-form"><textarea id="sai-q" required maxlength="2000" placeholder="Didoxda nechta faktura bor?" style="width:100%;min-height:80px"></textarea><button type="submit">Yuborish</button> <button type="button" id="sai-close">Yopish</button></form>';
+document.body.append(panel);b.onclick=()=>panel.showModal();panel.querySelector('#sai-close').onclick=()=>panel.close();
+const log=panel.querySelector('#sai-log');function say(w,t){const p=document.createElement('p');p.textContent=w+': '+t;log.append(p);log.scrollTop=log.scrollHeight;}
+panel.querySelector('form').onsubmit=async e=>{e.preventDefault();const q=panel.querySelector('textarea').value.trim();if(!q)return;const submit=panel.querySelector('[type=submit]');submit.disabled=true;say('Siz',q);try{
+const docs=Array.isArray(dxDocs)?dxDocs:[],unique=new Map(docs.map(d=>[ehfId(d),d])),rows=[...unique.values()],status={};for(const d of rows){const s=dxStatus(d).type;status[s]=(status[s]||0)+1;}
+const snapshot={source:'Joriy brauzer, barcha yuklangan davrlar',didox:{documents:rows.length,product_lines:rows.reduce((n,d)=>n+(Array.isArray(d.lines)?d.lines.length:0),0),status},upr_receipt_rows:Array.isArray(records[3])?records[3].length:null};
+const res=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,snapshot})});const data=await res.json();say('AI',res.ok?data.answer:(data.error||'AI server xatosi'));
+}catch(e){say('AI','AI backend bilan aloqa yo‘q. Administrator server sozlamalarini tekshirishi kerak.');}finally{submit.disabled=false;panel.querySelector('textarea').value='';}};
+})();
 </script></body></html>
