@@ -94,6 +94,10 @@ class Handler(BaseHTTPRequestHandler):
                 with db() as c:c.execute('DELETE FROM sessions WHERE token=?',(ck['sid'].value,))
             return self.reply(200,{'ok':True},cookie='sid=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0')
         if not ident or ident[1]!='admin':return self.reply(403,{'error':'Ruxsat yo‘q'})
+        if p=='/api/ai/chat':
+            from ai_chat import chat
+            status, result = chat(d)
+            return self.reply(status,result)
         if p=='/api/access':
             try:
                 with db() as c: access.grant(c,ident,str(d['login']),int(d['section']),d.get('mode'))
