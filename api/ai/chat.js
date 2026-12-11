@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 module.exports = async function(req,res){
  res.setHeader('Cache-Control','no-store');
  if(req.method!=='POST')return res.status(405).json({error:'POST required'});
- const key=process.env.OPENAI_API_KEY, secret=process.env.AI_ACCESS_PASSWORD, model=process.env.OPENAI_MODEL||'gpt-6.1-terra';
+ const key=process.env.OPENAI_API_KEY, secret=process.env.AI_ACCESS_PASSWORD, model=process.env.OPENAI_MODEL||'gpt-4.1-mini';
  if(!key)return res.status(503).json({error:'OPENAI_API_KEY Vercel deploymentda mavjud emas'}); if(!secret)return res.status(503).json({error:'AI_ACCESS_PASSWORD Vercel deploymentda mavjud emas'});
  const hash=x=>crypto.createHash('sha256').update(x).digest();
  if(!crypto.timingSafeEqual(hash(String(req.headers.authorization||'')),hash('Bearer '+secret)))return res.status(403).json({error:'AI_ACCESS_PASSWORD noto‘g‘ri'});
@@ -18,3 +18,5 @@ module.exports = async function(req,res){
  return answer?res.status(200).json({answer}):res.status(502).json({error:'Javob olinmadi'});
  }catch{return res.status(502).json({error:'AI ulanish xatosi'})}
 };
+
+// Refresh production deployment after environment configuration.
