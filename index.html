@@ -1238,15 +1238,12 @@ window.goldUnifiedReport=()=>{
 };
 window.goldCategoryRead=async filters=>goldReconciliationEngine(filters);
 function goldDidoxCategory(code,name){
- const t=String(name||'').normalize('NFKC').toLowerCase();
- if(String(code||'').trim()==='07113002012000000')return 'Boshqa tilla';
- // Assortment is an invoice-level weight pool, not an individual SKU classification.
- if(/assortim|asortim|ассортим|асортим|assortment|assorted|assortiment|ассорти|aralash\s+(?:tilla|oltin)|turli\s+(?:tilla|zargarlik)/u.test(t))return 'Boshqa tilla';
  return goldCategoryKind(code,name);
 }
 function goldCategoryKind(code,name){
  const c=String(code||'').trim(),t=String(name||'').normalize('NFKC').toLowerCase();
- const rules=[['Bilaguzuk',/bil[ao]guzuk|bilak\s*uzuk|билагузук|билак\s*узук|braslet|bracelet|браслет/u],['Zanjir',/zanjir|занжир|цепочк|цепь/u],['Zirak',/zirak|зирак|baldo[qk]|балдо[қк]|серьг/u],['Kulon',/kulon|кулон|подвеск/u],['Kole',/колье|kolye/u],['Uzuk',/uzuk|узук|кольц/u]];
+ const rules=[['Bilaguzuk',/bil[ao]guzuk|bilak\s*uzuk|билагузук|билак\s*узук|braslet|bracelet|браслет/u],['Zanjir',/zanjir|занжир|цепочк|цепь|(?:^|[^\p{L}])трос(?:ик|ы|а|ов)?(?=$|[^\p{L}])/u],['Zirak',/zirak|зирак|baldo[qk]|балдо[қк]|серьг/u],['Kulon',/kulon|кулон|подвеск/u],['Kole',/колье|kolye/u],['Uzuk',/uzuk|узук|кольц/u]];
+ // Explicit product names outrank generic MXIK and the assortment descriptor.
  return rules.find(x=>x[1].test(t))?.[0]||({'07113002001000000':'Uzuk','07113002002000000':'Zirak','07113002003000000':'Kole','07113002004000000':'Kulon','07113002006000000':'Bilaguzuk'})[c]||'Boshqa tilla';
 }
 function goldCategoryWeight(name){
