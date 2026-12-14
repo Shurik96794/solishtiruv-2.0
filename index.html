@@ -1207,7 +1207,7 @@ function goldReconciliationEngine(filters={}){
  // All dates are allocated once. Exact invoice numbers first, then exact category and closest dates.
  const exact=(lot,x)=>{const n=uprInvoiceNorm(lot.info.d.f_no);return !!n&&uprInvoiceNorm(uprInvoiceNumber(x.row))===n};
  const compatible=(lot,x)=>lot.kind===x.kind||lot.kind===generic||x.kind===generic;
- const take=(lot,x)=>{const g=Math.min(lot.left,x.left);if(g<=eps)return;lot.left-=g;x.left-=g;const a={row:x.row,grams:g,category:lot.kind===generic?x.kind:lot.kind,invoice:lot.info.d,source:lot.source};lot.alloc.push(a);x.alloc.push(a)};
+ const take=(lot,x)=>{if(lot.info.id!==x.id||!invoiceReceiptStoreMatches(x.row,lot.info.links))return;const g=Math.min(lot.left,x.left);if(g<=eps)return;lot.left-=g;x.left-=g;const a={row:x.row,grams:g,category:lot.kind===generic?x.kind:lot.kind,invoice:lot.info.d,source:lot.source};lot.alloc.push(a);x.alloc.push(a)};
  const sortLot=(a,b)=>a.info.day-b.info.day||str(a.info.d.f_no).localeCompare(str(b.info.d.f_no))||a.source[0]-b.source[0];lots.sort(sortLot);
  // Reserve named categories first; generic gold can consume only the residual UPR capacity.
  const allocatePhase=(eligible,match)=>{for(const lot of lots){if(!eligible(lot)||lot.left<=eps)continue;const cand=lot.info.candidates.filter(x=>x.left>eps&&compatible(lot,x)&&match(lot,x)).sort((a,b)=>Math.abs(lot.info.day-a.day)-Math.abs(lot.info.day-b.day)||Number(exact(lot,b))-Number(exact(lot,a))||a.day-b.day);for(const x of cand){if(lot.left<=eps)break;take(lot,x)}}};
@@ -1241,6 +1241,7 @@ window.goldUnifiedReport=()=>{
 window.goldCategoryRead=async filters=>goldReconciliationEngine(filters);
 function goldDidoxCategory(code,name){
  const t=String(name||'').normalize('NFKC').toLowerCase();
+ if(String(code||'').trim()==='07113002012000000')return 'Boshqa tilla';
  // Assortment is an invoice-level weight pool, not an individual SKU classification.
  if(/assortim|asortim|ассортим|асортим|assortment|assorted|assortiment|ассорти|aralash\s+(?:tilla|oltin)|turli\s+(?:tilla|zargarlik)/u.test(t))return 'Boshqa tilla';
  return goldCategoryKind(code,name);
