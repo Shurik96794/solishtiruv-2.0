@@ -1204,30 +1204,21 @@ function goldReconciliationEngine(filters={}){
  const finished=lines[source[source.length-1]],lot={info,kind,g,left:g,amount,source,finishedName:finished.nm,finishedMxik:finished.mxik||finished.ikpu,alloc:[]};lots.push(lot);info.lots.push(lot)}
  if(info.bad)partial++;
  }
- // All dates are allocated once. Exact invoice numbers first, then exact category and closest dates.
+ // Gold allocation: exact named categories first, then general gold. One residual edge per lot/receipt.
  const exact=(lot,x)=>{const n=uprInvoiceNorm(lot.info.d.f_no);return !!n&&uprInvoiceNorm(uprInvoiceNumber(x.row))===n};
- const compatible=(lot,x)=>lot.kind===x.kind||lot.kind===generic||x.kind===generic;
- const take=(lot,x)=>{if(lot.info.id!==x.id||!invoiceReceiptStoreMatches(x.row,lot.info.links))return;const g=Math.min(lot.left,x.left);if(g<=eps)return;lot.left-=g;x.left-=g;const a={row:x.row,grams:g,category:lot.kind===generic?x.kind:lot.kind,invoice:lot.info.d,source:lot.source};lot.alloc.push(a);x.alloc.push(a)};
+ const compatible=(lot,x)=>lot.kind===x.kind||lot.kind===generic;
  const sortLot=(a,b)=>a.info.day-b.info.day||str(a.info.d.f_no).localeCompare(str(b.info.d.f_no))||a.source[0]-b.source[0];lots.sort(sortLot);
- // Reserve named categories first; generic gold can consume only the residual UPR capacity.
- const allocatePhase=(eligible,match)=>{for(const lot of lots){if(!eligible(lot)||lot.left<=eps)continue;const cand=lot.info.candidates.filter(x=>x.left>eps&&compatible(lot,x)&&match(lot,x)).sort((a,b)=>Math.abs(lot.info.day-a.day)-Math.abs(lot.info.day-b.day)||Number(exact(lot,b))-Number(exact(lot,a))||a.day-b.day);for(const x of cand){if(lot.left<=eps)break;take(lot,x)}}};
- // Named products: exact invoice first, then closest daily receipts in the approved window.
- allocatePhase(l=>l.kind!==generic,(l,x)=>l.kind===x.kind&&exact(l,x));
- for(let distance=0;distance<=30;distance++)allocatePhase(l=>l.kind!==generic,(l,x)=>l.kind===x.kind&&Math.abs(l.info.day-x.day)===distance);
- // Preserve the existing fallback to unspecified UPR products for named invoices.
- for(let distance=0;distance<=30;distance++)allocatePhase(l=>l.kind!==generic,(l,x)=>x.kind===generic&&Math.abs(l.info.day-x.day)===distance);
- // General gold: same day first across all invoices, then ±1, ±2 ... within −10/+30.
- for(let distance=0;distance<=30;distance++){
-  allocatePhase(l=>l.kind===generic,(l,x)=>Math.abs(l.info.day-x.day)===distance&&exact(l,x));
-  allocatePhase(l=>l.kind===generic,(l,x)=>Math.abs(l.info.day-x.day)===distance);
- }
- // Augment existing allocations along alternating paths, preserving named priority.
- const eligibleEdge=(l,x)=>l.info.candidates.includes(x)&&compatible(l,x);
- const move=(l,x,g)=>{const a=l.alloc.find(a=>a.row===x.row);if(!a)throw Error('allocation missing');a.grams-=g;l.left+=g;x.left+=g;if(a.grams<=eps){l.alloc.splice(l.alloc.indexOf(a),1);x.alloc.splice(x.alloc.indexOf(a),1)}};
- const receiptByRow=new Map(recs.map(x=>[x.row,x])),lotByAllocation=new Map();
- const augment=root=>{const seenL=new Set([root]),seenX=new Set(),parentX=new Map(),parentL=new Map(),queue=[root];let end=null;for(let i=0;i<queue.length&&!end;i++){const l=queue[i];const candidates=l.info.candidates.filter(x=>compatible(l,x)).sort((a,b)=>Math.abs(l.info.day-a.day)-Math.abs(l.info.day-b.day));for(const x of candidates){if(seenX.has(x))continue;seenX.add(x);parentX.set(x,l);if(x.left>eps){end=x;break}for(const a of x.alloc){const other=lotByAllocation.get(a);if(other&&!seenL.has(other)){seenL.add(other);parentL.set(other,{x,a});queue.push(other)}}}}if(!end)return false;let g=Math.min(root.left,end.left),x=end;while(true){const l=parentX.get(x);if(l===root)break;const back=parentL.get(l);g=Math.min(g,back.a.grams);x=back.x}if(g<=eps)return false;x=end;while(true){const l=parentX.get(x);if(l!==root){const back=parentL.get(l);move(l,back.x,g);const n=l.alloc.length;const oldLeft=l.left;const a={row:x.row,grams:g,category:l.kind===generic?x.kind:l.kind,invoice:l.info.d,source:l.source};l.left-=g;x.left-=g;l.alloc.push(a);x.alloc.push(a);lotByAllocation.set(a,l);x=back.x}else{const a={row:x.row,grams:g,category:l.kind===generic?x.kind:l.kind,invoice:l.info.d,source:l.source};l.left-=g;x.left-=g;l.alloc.push(a);x.alloc.push(a);lotByAllocation.set(a,l);break}}return true};
- for(const l of lots)for(const a of l.alloc)lotByAllocation.set(a,l);
- for(const l of [...lots.filter(l=>l.kind!==generic),...lots.filter(l=>l.kind===generic)])while(l.left>eps&&augment(l)){}
+ const edges=new Map(),incoming=new Map(),eligible=new Map();
+ for(const l of lots){edges.set(l,new Map());eligible.set(l,l.info.candidates.filter(x=>l.info.id===x.id&&compatible(l,x)&&l.info.day-x.day>=-10&&l.info.day-x.day<=30&&invoiceReceiptStoreMatches(x.row,l.info.links)).sort((a,b)=>Math.abs(l.info.day-a.day)-Math.abs(l.info.day-b.day)||Number(exact(l,b))-Number(exact(l,a))||a.day-b.day))}
+ const change=(l,x,g)=>{const m=edges.get(l),old=m.get(x)||0,next=old+g;if(next < -eps)throw Error('Gold negative edge');if(next>eps){m.set(x,next);if(!incoming.has(x))incoming.set(x,new Set());incoming.get(x).add(l)}else{m.delete(x);incoming.get(x)?.delete(l)}l.left-=g;x.left-=g};
+ const seed=group=>{for(let d=0;d<=30;d++)for(const l of group){if(l.left<=eps)continue;for(const x of eligible.get(l)){if(l.left<=eps)break;if(x.left>eps&&Math.abs(l.info.day-x.day)===d)change(l,x,Math.min(l.left,x.left))}}};
+ // Breadth-first residual search: move previously allocated grams without reducing any other invoice's total.
+ const augment=root=>{const seenL=new Set([root]),parentX=new Map(),parentL=new Map(),queue=[root];let end=null;for(let i=0;i<queue.length&&!end;i++){const l=queue[i];for(const x of eligible.get(l)){if(parentX.has(x))continue;parentX.set(x,l);if(x.left>eps){end=x;break}for(const other of incoming.get(x)||[]){if(!seenL.has(other)){seenL.add(other);parentL.set(other,x);queue.push(other)}}}}if(!end)return false;let g=Math.min(root.left,end.left),x=end;while(parentX.get(x)!==root){const l=parentX.get(x),back=parentL.get(l);g=Math.min(g,edges.get(l).get(back));x=back}if(g<=eps)return false;x=end;while(true){const l=parentX.get(x);if(l===root){change(l,x,g);break}const back=parentL.get(l);change(l,back,-g);change(l,x,g);x=back}return true};
+ const maximize=group=>{seed(group);for(const l of group)while(l.left>eps&&augment(l)){}};
+ maximize(lots.filter(l=>l.kind!==generic));maximize(lots.filter(l=>l.kind===generic));
+ // Materialize once, and assert both conservation identities before reporting.
+ for(const l of lots){let used=0;for(const [x,g] of edges.get(l)){const a={row:x.row,grams:g,category:l.kind===generic?x.kind:l.kind,invoice:l.info.d,source:l.source};l.alloc.push(a);x.alloc.push(a);used+=g}if(Math.abs(l.g-l.left-used)>eps*Math.max(1,l.g)||l.left< -eps)throw Error('Gold invoice conservation failed')}
+ for(const x of recs){const used=x.alloc.reduce((n,a)=>n+a.grams,0);if(Math.abs(x.g-x.left-used)>eps*Math.max(1,x.g)||x.left< -eps)throw Error('Gold UPR conservation failed')}
  // Supplier-level residual proposals: never mark a different buyer/store as confirmed.
  const suggested=[],suggestedCapacity=new Map(recs.map(x=>[x,x.left])),suggestedLot=new Map(lots.map(l=>[l,l.left]));
  for(let distance=0;distance<=30;distance++)for(const lot of lots){if(lot.kind!==generic||suggestedLot.get(lot)<=eps)continue;const candidates=(byOwner.get(lot.info.id)||[]).filter(x=>inScope(x)&&lot.info.day-x.day>=-10&&lot.info.day-x.day<=30&&Math.abs(lot.info.day-x.day)===distance&&suggestedCapacity.get(x)>eps).sort((a,b)=>Number(invoiceReceiptStoreMatches(b.row,lot.info.links))-Number(invoiceReceiptStoreMatches(a.row,lot.info.links))||a.day-b.day);
