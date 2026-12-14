@@ -1198,9 +1198,10 @@ function goldReconciliationEngine(filters={}){
  for(let i=0;i<lines.length;i++){const l=lines[i],c=str(l.mxik||l.ikpu),lineId=l.line_id??l.lineId??l.product_row_id;if(lineId!=null&&str(lineId)){if(seen.has(str(lineId)))continue;seen.add(str(lineId))}
  if(c!==rawCode&&!c.startsWith('07113002'))continue;
  let g=goldDidoxGrams(l),kind=goldDidoxCategory(c,l.nm),amount=num(l.sum_q)||0,source=[i];
- if(c===rawCode){const next=lines[i+1],nc=str(next?.mxik||next?.ikpu),a=vat(l),b=next?vat(next):null,ng=next?goldDidoxGrams(next):null,nid=next?.line_id??next?.lineId??next?.product_row_id;
- if(next&&nc.startsWith('07113002')&&g!==null&&ng!==null&&!(nid!=null&&seen.has(str(nid)))){g+=ng;kind=goldDidoxCategory(nc,next.nm);amount+=num(next.sum_q)||0;source.push(++i);if(nid!=null&&str(nid))seen.add(str(nid));if(a===null||b===null){info.bad=true;warn(d.f_no,next.nm,'QQS maydoni yo‘q: xomashyo va keyingi tayyor mahsulot MXIK bo‘yicha juftlandi',g,'g')}}
- else{info.bad=true;rawUnallocated+=g||0;warn(d.f_no,l.nm,'Xomashyo jufti aniqlanmadi',g,'g');continue}}
+ if(c===rawCode){const next=lines[i+1],nc=str(next?.mxik||next?.ikpu),ng=next?goldDidoxGrams(next):null,nid=next?.line_id??next?.lineId??next?.product_row_id,rawKind=goldCategoryKind('',l.nm),nextKind=next?goldDidoxCategory(nc,next.nm):generic;
+ const sameKind=rawKind===nextKind;
+ if(next&&nc.startsWith('07113002')&&g!==null&&ng!==null&&sameKind&&!(nid!=null&&seen.has(str(nid)))){g+=ng;kind=nextKind;amount+=num(next.sum_q)||0;source.push(++i);if(nid!=null&&str(nid))seen.add(str(nid))}
+ else{info.bad=true;kind=rawKind;warn(d.f_no,l.nm,'Xomashyo jufti mos emas yoki topilmadi — o‘z kategoriyasida alohida hisoblandi',g,'g');if(kind===generic){rawUnallocated+=g||0;continue}}}
  if(!(g>0)){info.bad=true;unknown++;warn(d.f_no,l.nm,'Didox gramm aniqlanmadi',l.q,l.unit);continue}
  const finished=lines[source[source.length-1]],lot={info,kind,g,left:g,amount,source,finishedName:finished.nm,finishedMxik:finished.mxik||finished.ikpu,alloc:[]};lots.push(lot);info.lots.push(lot)}
  if(info.bad)partial++;
