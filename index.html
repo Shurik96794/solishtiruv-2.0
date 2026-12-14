@@ -1196,9 +1196,9 @@ function goldReconciliationEngine(filters={}){
  const lines=d.lines||[],seen=new Set();
  for(let i=0;i<lines.length;i++){const l=lines[i],c=str(l.mxik||l.ikpu),lineId=l.line_id??l.lineId??l.product_row_id;if(lineId!=null&&str(lineId)){if(seen.has(str(lineId)))continue;seen.add(str(lineId))}
  if(c!==rawCode&&!c.startsWith('07113002'))continue;
- let g=goldDidoxGrams(l),kind=goldCategoryKind(c,l.nm),amount=num(l.sum_q)||0,source=[i];
+ let g=goldDidoxGrams(l),kind=goldDidoxCategory(c,l.nm),amount=num(l.sum_q)||0,source=[i];
  if(c===rawCode){const next=lines[i+1],nc=str(next?.mxik||next?.ikpu),a=vat(l),b=next?vat(next):null,ng=next?goldDidoxGrams(next):null,nid=next?.line_id??next?.lineId??next?.product_row_id;
- if(next&&nc.startsWith('07113002')&&g!==null&&ng!==null&&(a===null||a===0)&&(b===null||b>0)&&!(nid!=null&&seen.has(str(nid)))){g+=ng;kind=goldCategoryKind(nc,next.nm);amount+=num(next.sum_q)||0;source.push(++i);if(nid!=null&&str(nid))seen.add(str(nid));if(a===null||b===null){info.bad=true;warn(d.f_no,next.nm,'QQS maydoni yo‘q: xomashyo va keyingi tayyor mahsulot MXIK bo‘yicha juftlandi',g,'g')}}
+ if(next&&nc.startsWith('07113002')&&g!==null&&ng!==null&&(a===null||a===0)&&(b===null||b>0)&&!(nid!=null&&seen.has(str(nid)))){g+=ng;kind=goldDidoxCategory(nc,next.nm);amount+=num(next.sum_q)||0;source.push(++i);if(nid!=null&&str(nid))seen.add(str(nid));if(a===null||b===null){info.bad=true;warn(d.f_no,next.nm,'QQS maydoni yo‘q: xomashyo va keyingi tayyor mahsulot MXIK bo‘yicha juftlandi',g,'g')}}
  else{info.bad=true;rawUnallocated+=g||0;warn(d.f_no,l.nm,'Xomashyo jufti aniqlanmadi',g,'g');continue}}
  if(!(g>0)){info.bad=true;unknown++;warn(d.f_no,l.nm,'Didox gramm aniqlanmadi',l.q,l.unit);continue}
  const lot={info,kind,g,left:g,amount,source,alloc:[]};lots.push(lot);info.lots.push(lot)}
@@ -1213,9 +1213,9 @@ function goldReconciliationEngine(filters={}){
  const allocatePhase=(eligible,match)=>{for(const lot of lots){if(!eligible(lot)||lot.left<=eps)continue;const cand=lot.info.candidates.filter(x=>x.left>eps&&compatible(lot,x)&&match(lot,x)).sort((a,b)=>Math.abs(lot.info.day-a.day)-Math.abs(lot.info.day-b.day)||Number(exact(lot,b))-Number(exact(lot,a))||a.day-b.day);for(const x of cand){if(lot.left<=eps)break;take(lot,x)}}};
  // Named products: exact invoice first, then closest daily receipts in the approved window.
  allocatePhase(l=>l.kind!==generic,(l,x)=>l.kind===x.kind&&exact(l,x));
- allocatePhase(l=>l.kind!==generic,(l,x)=>l.kind===x.kind);
+ for(let distance=0;distance<=30;distance++)allocatePhase(l=>l.kind!==generic,(l,x)=>l.kind===x.kind&&Math.abs(l.info.day-x.day)===distance);
  // Preserve the existing fallback to unspecified UPR products for named invoices.
- allocatePhase(l=>l.kind!==generic,(l,x)=>x.kind===generic);
+ for(let distance=0;distance<=30;distance++)allocatePhase(l=>l.kind!==generic,(l,x)=>x.kind===generic&&Math.abs(l.info.day-x.day)===distance);
  // General gold: same day first across all invoices, then ±1, ±2 ... within −5/+30.
  for(let distance=0;distance<=30;distance++){
   allocatePhase(l=>l.kind===generic,(l,x)=>Math.abs(l.info.day-x.day)===distance&&exact(l,x));
@@ -1239,6 +1239,12 @@ window.goldUnifiedReport=()=>{
  return goldUnifiedCache;
 };
 window.goldCategoryRead=async filters=>goldReconciliationEngine(filters);
+function goldDidoxCategory(code,name){
+ const t=String(name||'').normalize('NFKC').toLowerCase();
+ // Assortment is an invoice-level weight pool, not an individual SKU classification.
+ if(/assortim|asortim|ассортим|асортим|assortment|assorted|assortiment|ассорти|aralash\s+(?:tilla|oltin)|turli\s+(?:tilla|zargarlik)/u.test(t))return 'Boshqa tilla';
+ return goldCategoryKind(code,name);
+}
 function goldCategoryKind(code,name){
  const c=String(code||'').trim(),t=String(name||'').normalize('NFKC').toLowerCase();
  const rules=[['Bilaguzuk',/bil[ao]guzuk|bilak\s*uzuk|билагузук|билак\s*узук|braslet|bracelet|браслет/u],['Zanjir',/zanjir|занжир|цепочк|цепь/u],['Zirak',/zirak|зирак|baldo[qk]|балдо[қк]|серьг/u],['Kulon',/kulon|кулон|подвеск/u],['Kole',/колье|kolye/u],['Uzuk',/uzuk|узук|кольц/u]];
@@ -1371,7 +1377,7 @@ function goldInvoiceCompare(d,related,linked,targetDate){
  for(const l of info?.lots||[]){if(!cats.has(l.kind))cats.set(l.kind,{g:0,amount:0,alloc:[]});const c=cats.get(l.kind);c.g+=l.g;c.amount+=l.amount;c.alloc.push(...l.alloc)}
  for(const [kind,c] of cats){const g=c.alloc.reduce((n,a)=>n+a.grams,0),value=c.alloc.reduce((n,a)=>{const q=Number(a.row.qty)||0,w=goldCategoryWeight(a.row.product),capacity=q*w;return n+(capacity>0?a.grams*q*(Number(a.row.price)||0)/capacity:0)},0);
  const code=({'Uzuk':'07113002001000000','Zirak':'07113002002000000','Kole':'07113002003000000','Kulon':'07113002004000000','Bilaguzuk':'07113002006000000'})[kind]||kind;
- rows.push({name:kind,code,uprCode:code,uprName:c.alloc.map(a=>a.row.product).slice(0,3).join('; '),didox:c.g,upr:g,diff:g-c.g,didoxPrice:c.amount/c.g,uprPrice:g?value/g:0,priceDiff:(g?value/g:0)-c.amount/c.g,didoxTotal:c.amount,uprTotal:value,amountDiff:value-c.amount,stores:[...new Set(c.alloc.map(a=>a.row.store))],dates:[...new Set(c.alloc.map(a=>uprDateISO(a.row.date)))],matchBy:'MXIK / gramm',barcodeConflict:false,matched:Math.abs(g-c.g)<0.0005})}
+ rows.push({name:kind==='Boshqa tilla'?'Umumiy tilla / assortiment':kind,code,uprCode:code,uprName:kind==='Boshqa tilla'?'Assortiment — kategoriya bo‘yicha gramm qoplanishi':c.alloc.map(a=>a.row.product).slice(0,3).join('; '),didox:c.g,upr:g,diff:g-c.g,didoxPrice:c.amount/c.g,uprPrice:g?value/g:0,priceDiff:(g?value/g:0)-c.amount/c.g,didoxTotal:c.amount,uprTotal:value,amountDiff:value-c.amount,stores:[...new Set(c.alloc.map(a=>a.row.store))],dates:[...new Set(c.alloc.map(a=>uprDateISO(a.row.date)))],matchBy:'MXIK / gramm',barcodeConflict:false,matched:Math.abs(g-c.g)<0.0005})}
  const candidates=[...new Set(allocations.map(a=>a.row))],unsafe=!info||info.bad||!rows.length;
  const reason=(dxStatus(d).type==='pending'?'Imzo kutilmoqda · ':'')+(unsafe?'Engine 2.0: faktura taqsimotga kiritilmagan yoki qisman hisoblangan — diagnostikani tekshiring':rows.every(r=>r.matched)?'Engine 2.0: gramm to‘liq yopilgan':'Engine 2.0: erkin gramm yetarli emas');
  return {linked:linked.length>0,linkedNames:linked.map(x=>x.name),uprCount:candidates.length,goldCandidates:candidates,goldPairs:[],goldUnsafe:unsafe,goldExact:!unsafe&&allocations.length>0&&allocations.every(a=>uprInvoiceNorm(d.f_no)&&uprInvoiceNorm(d.f_no)===uprInvoiceNorm(uprInvoiceNumber(a.row))),goldAllocations:allocations,goldDiagnostic:{},rows,matched:rows.filter(r=>r.matched).length,complete:false,reason,method:'Gold Reconciliation Engine 2.0 · kategoriya / gramm / STIR · −5 / +30 kun',stores:[...new Set(candidates.map(r=>r.store))],dates:[...new Set(candidates.map(r=>uprDateISO(r.date)))],targetDate};
