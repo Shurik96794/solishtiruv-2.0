@@ -398,8 +398,16 @@ function didoxBarcodeCatalog(){
 function didoxBarcodeNameIndex(){didoxBarcodeCatalog();return didoxBarcodeCache.byName}
 // Yagona ketma-ketlik: Didox asl kod → Soliq MXIK → nomenklatura mosligi.
 // MXIKda bir nechta kod bo‘lsa taxminiy tanlov qilinmaydi.
-var didoxIdIndex=null;
-function didoxProductIdMatch(name){const ids=[...new Set([...String(name||'').matchAll(/\bID\s*[:№#-]?\s*(\d+)\b/gi)].map(m=>m[1]))];if(!ids.length)return null;if(ids.length!==1)return {code:'',ambiguous:true};if(!didoxIdIndex){didoxIdIndex=new Map();for(const r of barcodeRows){const id=String(r.tovarId??'').trim();if(!id)continue;if(!didoxIdIndex.has(id))didoxIdIndex.set(id,[]);didoxIdIndex.get(id).push(r)}}const rows=didoxIdIndex.get(ids[0])||[],codes=[...new Set(rows.map(r=>String(r.barcode||'').trim()).filter(tasnifBarcode13))];if(codes.length!==1)return {code:'',ambiguous:true};const names=[...new Set(rows.filter(r=>String(r.barcode).trim()===codes[0]).map(r=>String(r.sku||'').trim()).filter(Boolean))];return {code:codes[0],name:names.length===1?names[0]:String(name),source:'Tovar ID → SHTRIX KOD'}}
+var didoxIdIndex=null,didoxIdRows=null,didoxIdCount=-1;
+function didoxProductIdMatch(name){
+ const raw=String(name||''),explicit=[...new Set([...raw.matchAll(/\bID\s*[:№#-]?\s*(\d+)\b/gi)].map(m=>m[1]))],prefix=raw.match(/^\s*(\d{4,})\s+(?=(?:смар(?:т)?фон|smartphone|xiaomi|redmi|poco|samsung|apple|iphone|honor|vivo|oppo|tecno|infinix)\b|смар(?:т)?фон)/iu)?.[1];
+ const ids=explicit.length?explicit:prefix?[prefix]:[];if(!ids.length)return null;if(ids.length!==1)return {code:'',ambiguous:true};
+ if(!didoxIdIndex||didoxIdRows!==barcodeRows||didoxIdCount!==barcodeRows.length){didoxIdIndex=new Map();didoxIdRows=barcodeRows;didoxIdCount=barcodeRows.length;for(const r of barcodeRows){const id=String(r.tovarId??'').trim();if(!id)continue;if(!didoxIdIndex.has(id))didoxIdIndex.set(id,[]);didoxIdIndex.get(id).push(r)}}
+ const source=tasnifPhoneSpec(raw),hits=new Map();
+ for(const r of didoxIdIndex.get(ids[0])||[]){const code=String(r.barcode||'').trim();if(!tasnifBarcode13(code))continue;const names=[r.sku,r.name].filter(Boolean);for(const nm of names){const t=tasnifPhoneSpec(nm);if(source&&(!t||source.brand!==t.brand||source.model!==t.model||source.used!==t.used||['ram','rom','color','nfc'].some(k=>source[k]&&source[k]!==t[k])||(source.region&&t.region&&source.region!==t.region)))continue;hits.set(code,String(nm));break}}
+ if(!hits.size)return explicit.length?{code:'',ambiguous:true}:null;
+ const codes=[...hits.keys()].sort(),names=[...new Set(hits.values())];return {code:codes.length===1?codes[0]:'',codes,names,name:names.join(' / '),ambiguous:codes.length>1,source:'Tovar ID → SHTRIX KOD'};
+}
 function didoxBarcodeStages(l){
  const original=String(l.bar||l.barcode||'').trim();
  const name=String(l.nm||'').trim(),mxik=String(l.mxik||'').trim();
@@ -865,7 +873,7 @@ function tasnifMatchRows(){
   const saved=tasnifMatches[key],savedName=typeof saved==='object'?saved?.uprName:'';
   const savedUpr=savedName?byName.get(tasnifNameKey(savedName)):null;
   const uprStandardName=tasnifNomenclatureUprName(x.name);
-  const idMatch=!saved?.manual?didoxProductIdMatch(x.name):null;if(idMatch){if(idMatch.code&&(saved?.barcode!==idMatch.code||savedName!==idMatch.name)){tasnifMatches[key]={uprName:idMatch.name,barcode:idMatch.code};tasnifMatchAutoDirty=true}return {...x,key,uprStyleName:idMatch.name||uprStandardName,uprName:idMatch.name||'',uprCodes:idMatch.code?[idMatch.code]:[],effectiveBarcode:idMatch.code,matchPercent:idMatch.code?100:null,status:idMatch.code?'matched':'manual',exact:!!idMatch.code,auto:!!idMatch.code};}
+  const idMatch=!saved?.manual?didoxProductIdMatch(x.name):null;if(idMatch){if(idMatch.codes?.length>1){const value={uprName:idMatch.name,uprNames:idMatch.names,barcodes:idMatch.codes,barcode:'',multi:true};if(JSON.stringify(saved)!==JSON.stringify(value)){tasnifMatches[key]=value;tasnifMatchAutoDirty=true}return {...x,key,uprStyleName:uprStandardName,uprName:idMatch.name,uprCodes:idMatch.codes,effectiveBarcode:'',matchPercent:100,status:'matched',exact:true,auto:true};}if(idMatch.code&&(saved?.barcode!==idMatch.code||savedName!==idMatch.name)){tasnifMatches[key]={uprName:idMatch.name,barcode:idMatch.code};tasnifMatchAutoDirty=true}return {...x,key,uprStyleName:idMatch.name||uprStandardName,uprName:idMatch.name||'',uprCodes:idMatch.code?[idMatch.code]:[],effectiveBarcode:idMatch.code,matchPercent:idMatch.code?100:null,status:idMatch.code?'matched':'manual',exact:!!idMatch.code,auto:!!idMatch.code};}
   const universal=tasnifUniversalCandidates(x.name,universalIndex);
   if(!saved?.manual&&universal.length===1){const u=universal[0];if(saved?.barcode!==u.code||savedName!==u.name){tasnifMatches[key]={uprName:u.name,barcode:u.code};tasnifMatchAutoDirty=true}return {...x,key,uprStyleName:u.name,uprName:u.name,uprCodes:[u.code],effectiveBarcode:u.code,matchPercent:100,status:'matched',exact:true,auto:true};}
   if(!saved?.manual&&universal.length>1){const codes=universal.map(u=>u.code).sort(),names=[...new Set(universal.map(u=>u.name))];const value={uprName:names.join(' / '),uprNames:names,barcodes:codes,barcode:'',multi:true};if(JSON.stringify(saved)!==JSON.stringify(value)){tasnifMatches[key]=value;tasnifMatchAutoDirty=true}return {...x,key,uprStyleName:uprStandardName,uprName:value.uprName,uprCodes:codes,effectiveBarcode:'',matchPercent:100,status:'matched',exact:true,auto:true};}
