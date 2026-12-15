@@ -838,7 +838,15 @@ function tasnifNomenclatureUprName(name){const raw=tasnifBrandExtra(tasnifNomenc
 function tasnifUniversalCategory(n){n=String(n||'').toLowerCase();const rules=[['accessory',/смартфон учун|чехол|защитное стекло|аксессуар/],['tablet',/планшет|\b(?:ipad|tablet|pad|tab)\b/],['phone',/смартфон|мобильн\p{L}*\s+(?:сотов\p{L}*\s+)?телефон|smart\s*phone/iu],['tv',/телевизор|\btv\b/],['fridge',/холодильник/],['washer',/стиральн/],['ac',/кондиционер/],['laptop',/ноутбук|laptop/],['freezer',/морозильн/],['vacuum',/пылесос/],['microwave',/микроволнов/]];return rules.find(x=>x[1].test(n))?.[0]||''}
 function tasnifUniversalTokens(n){return String(n||'').normalize('NFKC').toLowerCase().replace(/\b(\d+)\s*(?:gb)?\s*[+/]\s*(\d+)\s*(gb|tb)?\b/gi,' $1/$2 $3 ').replace(/\b(\d+)\s*(gb|tb)\b/gi,'$1 $2').replace(/\b(?:model|moldel|модель)\s+(?:v\d{4}|sm-[a-z0-9]+)\b/gi,' ').replace(/\b(?:model|moldel|марки|galaxy|xiaomi|apple|pct|eu|ru|global|new)\b|модель|смартфон|мобильн\p{L}*|сотов\p{L}*|телефон\p{L}*|smart\s*phone/giu,' ').match(/[\p{L}\d]+(?:[/-][\p{L}\d]+)*/gu)||[]}
 function tasnifPhoneSkuTokens(n){return String(n||'').normalize('NFKC').toLowerCase().replace(/(?:мобильн\p{L}*\s+(?:сотов\p{L}*\s+)?телефон\p{L}*|смар(?:т)?фон|smart\s*phone)/giu,' ').replace(/(?:модель|model|moldel)\s+(?:v\d{4}|sm-[a-z0-9]+|a\d{3}[a-z]+)\b/giu,' ').replace(/\bsm-[a-z0-9]+\b/gi,' ').replace(/\((?:a\d{3}|\d+)\)/gi,' ').replace(/\b(\d{1,2})\s*(?:gb)?\s*[+/]\s*(\d{1,4})\s*(gb|tb)?\b/gi,(_,ram,rom,unit)=>` ram${ram} rom${unit==='tb'?Number(rom)*1024:rom} `).replace(/\b(\d{1,2})\s*(?:gb|g)?\s*ram\s*[,;/+]?\s*(\d{1,4})\s*(gb|tb)?\s*(?:rom)?\b/gi,(_,ram,rom,unit)=>` ram${ram} rom${unit==='tb'?Number(rom)*1024:rom} `).replace(/\b(\d+)\s*(gb|tb)\b/gi,(_,rom,unit)=>` rom${unit==='tb'?Number(rom)*1024:rom} `).replace(/\b(?:galaxy|pct|eu|ru|global|new|color|model|moldel)\b|марки|модель/giu,' ').replace(/\b(?:xiaomi|apple)\s+(?=redmi\b|poco\b|iphone\b)/gi,'').replace(/\bgrey\b/g,'gray').match(/[\p{L}\d]+/gu)?.filter(t=>!/^\d{5,}$/.test(t))||[]}
-function tasnifPhoneAliases(name){return String(name||'').replace(/\b(redmi)\s+(?:not[e]?|note)\s*(\d+)\b/gi,'$1 Note $2').replace(/\b(redmi|samsung|honor)\s+([axms])\s*(\d+)([a-z]?)\b/gi,(_,brand,letter,num,suffix)=>brand+' '+letter+num+suffix)}
+function tasnifPhoneAliases(name){
+ let text=String(name||'');
+ if(/\bsamsung\b/i.test(text)){
+  text=text.replace(/\b(?:модель\s*|model\s*)?SM\s*-\s*[A-Z0-9]+(?:\/[A-Z0-9]+)?\s*\(\s*((?:[ASMFZ]\s*\d{1,3})(?:\s+(?:Ultra|Plus|FE|Pro|Max|4G|5G))*\+?)\s*\)/giu,(_,model)=>model.replace(/^([ASMFZ])\s+(\d)/i,'$1$2'));
+  text=text.replace(/^(?:\s*\d{4,}\s+)?[\s\S]*?\bSamsung\b(?=\s)/i,m=>(m.match(/^\s*\d{4,}\s+/)?.[0]||'')+'Samsung');
+  text=text.replace(/\bSamsung\s+(?:модель|model)\s*/giu,'Samsung ');
+ }
+ return text.replace(/\b(redmi)\s+(?:not[e]?|note)\s*(\d+)\b/gi,'$1 Note $2').replace(/\b(redmi|samsung|honor)\s+([axms])\s*(\d+)([a-z]?)\b/gi,(_,brand,letter,num,suffix)=>brand+' '+letter+num+suffix);
+}
 function tasnifPhoneSpec(name){
  const raw=tasnifPhoneAliases(name),brand0=normalizedPhoneBrand(raw);
  if(!brand0||tasnifDeviceType(raw)!=='phone'||tasnifIsKPrefixProduct(raw)||tasnifUniversalCategory(raw)==='accessory')return null;
