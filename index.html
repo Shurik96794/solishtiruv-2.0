@@ -415,6 +415,7 @@ function didoxBarcodeStages(l){
  if(override?.manual&&tasnifBarcode13(override.barcode))return {code:String(override.barcode),source:'Qo‘lda tuzatilgan'};
  if(tasnifBarcode13(original))return {code:original,source:'Didox'};
  const idMatch=didoxProductIdMatch(name);if(idMatch)return idMatch;
+ if(tasnifPhoneSpec(name)){const result=tasnifDeviceResolution(name);return {code:result.codes.length===1?result.codes[0]:'',codes:result.codes,name:result.names.join(' / '),ambiguous:result.codes.length!==1,source:'Qurilma nomenklaturasi'};}
 
  const soliq=tasnifSoliqValidCodes(mxik);
  if(soliq.length===1)return {code:soliq[0],source:'Soliq MXIK'};
@@ -850,31 +851,66 @@ function tasnifPhoneAliases(name){
  return text.replace(/\b(redmi)\s+(?:not[e]?|note)\s*(\d+)\b/gi,'$1 Note $2').replace(/\b(redmi|samsung|honor)\s+([axms])\s*(\d+)([a-z]?)\b/gi,(_,brand,letter,num,suffix)=>brand+' '+letter+num+suffix);
 }
 function tasnifPhoneSpec(name){
- const original=String(name||''),type=tasnifDeviceType(original),category=tasnifUniversalCategory(original.replace(/without\s+accessor(?:y|ies)|charger without accessory/gi,''));
- if(tasnifIsKPrefixProduct(original)||category&&category!=='phone'&&category!=='tablet')return null;
- let raw=tasnifPhoneAliases(original).normalize('NFKC').replace(/\bpro\s*\+/gi,'Pro Plus ').replace(/\b(?:модель|model|moldel)\s+[a-z0-9-]{6,}\b/giu,' ').replace(/\b(?:redmi|poco)\s+(note)\s*(\d+)/gi,m=>m.replace(/note\s*/i,'Note ')).replace(/(\d)(GB|TB|G)(?=[A-Z]{2,})/gi,'$1$2 ').replace(/\b(\d{1,2})G(?=\s*[+/])/gi,'$1GB').replace(/([+/]\s*\d{2,4})G\b/gi,'$1GB');
- const brand0=normalizedPhoneBrand(raw);if(!brand0)return null;
- const brand=brand0==='apple'?'iphone':brand0;
- const used=/б\s*[./\\-]?\s*у|(?:^|\s)used(?:\s|$)/iu.test(raw);
- const region=raw.match(/\b(EU|RU|PCT|Global|РСТ)\b/iu)?.[0].toLowerCase().replace('рст','pct')||'';
- const nfc=/без\s+(?:функции\s+)?nfc|no\s*nfc|without\s*nfc/i.test(raw)?'no':/\bnfc\b/i.test(raw)?'yes':'';
- let clean=raw.replace(/б\s*[./\\-]?\s*у|(?:^|\s)used(?:\s|$)/giu,' ').replace(/без\s+(?:функции\s+)?nfc|no\s*nfc|without\s*nfc|\bnfc\b/gi,' ').replace(/\b\d+(?:\.\d+)?\s*(?:inch|inches|дюйм\p{L}*)\b/giu,' ').replace(/\b(?:dual\s*(?:card|sim)|travel charger|special supply|spesial supply|without box and accessories|without accessory|et pt)\b/gi,' ');
- const ts=tasnifPhoneSkuTokens(clean),ram=ts.find(t=>/^ram\d+$/.test(t))||'',rom=ts.find(t=>/^rom\d+$/.test(t))||'';
- const i=ts.indexOf(brand==='iphone'&&type==='tablet'?'ipad':brand);if(i<0)return null;
- const model=[],qualifiers=new Set(['pro','max','plus','ultra','lite','fe','se','mini','s','t','x','neo','prime','play','power','turbo','speed','air','edge','note']);
- for(const t of ts.slice(i+1)){
-  if(/^(ram|rom)\d+$/.test(t)||/^(wifi|wi|fi|lte|4g|5g)$/.test(t))break;
-  if(!model.some(v=>/\d/.test(v))||qualifiers.has(t)){model.push(t);continue}
-  break;
+ const original=String(name||'').normalize('NFKC').trim();
+ if(/^[кkмm](?=\s|["'«»])/i.test(original)||/чехол|защитное стекло|смартфон учун|(?:^|\s)(?:case for|screen protector)(?:\s|$)/iu.test(original))return null;
+ let v=original.toLowerCase().replace(/[‐‑‒–—−]/g,'-').replace(/\b(?:grey)\b/g,'gray');
+ const used=/б\s*[./-]\s*у|(?:^|\s)used(?:\s|$)/iu.test(v);
+ const type=/планшет|\b(?:tablet|ipad|pad|tab)\b/iu.test(v)?'tablet':'phone';
+ if(/телевизор|холодильник|стиральн|кондиционер|ноутбук|\b(?:laptop|watch|earbuds|headphones)\b/iu.test(v))return null;
+ const brand=(v.match(/\b(?:redmi|poco)\b/i)||v.match(/\b(?:samsung|honor|iphone|ipad|apple|xiaomi|infinix|tecno|oppo|vivo|realme|huawei|motorola|nokia|google|oneplus|itel|zte|nubia|meizu|sony|asus|nothing|blackview|doogee|oukitel|lenovo|tcl)\b/i))?.[0];
+ if(!brand)return null;
+ const region=v.match(/\b(?:eu|ru|pct|global)\b/i)?.[0]||(/рст/iu.test(v)?'pct':'');
+ const nfc=/без\s+(?:функции\s+)?nfc|(?:no|without)\s*nfc/i.test(v)?'no':/\bnfc\b/i.test(v)?'yes':'';
+ v=v.replace(/\b(\d+)(gb|tb|g)(?=(?:eu|ru|pct|black|white|orange|blue|green|gray|silver|purple|pink)\b)/gi,'$1$2 ');
+ const mem=v.match(/\b(\d{1,2})\s*(?:gb|g)?\s*(?:[+/]|\s+ram\s*[,;/+]?)\s*(\d{1,4})\s*(gb|tb|g)?(?=\b|[a-z])/i);
+ const single=mem?null:v.match(/\b(\d{2,4})\s*(gb|tb|g)\b/i);
+ const ram=mem?String(+mem[1]):'',rom=mem?String(+mem[2]*(mem[3]==='tb'?1024:1)):single?String(+single[1]*(single[2]==='tb'?1024:1)):'';
+ if(mem)v=v.slice(0,mem.index)+' '+v.slice(mem.index+mem[0].length);else if(single)v=v.slice(0,single.index)+' '+v.slice(single.index+single[0].length);
+ const network=/\b5\s*g\b/i.test(v)?'5g':/\b(?:lte|4\s*g)\b/i.test(v)?'4g':/\bwi[\s-]*fi\b/i.test(v)?'wifi':'';
+ const size=type==='tablet'?(v.match(/\b(\d+(?:\.\d+)?)\s*(?:inch|inches|дюйм)/iu)?.[1]||''):'';
+ const colors=[
+ ['cloud blush','pink'],['satin orange','orange'],['ocean blue','blue'],['midnight black','black'],['space gray','gray'],['mist blue','blue'],['glacier blue','blue'],['ice blue','blue'],['sky blue','blue'],['moonlight blue','blue'],['sunset orange','orange'],['twilight orange','orange'],['mint green','green'],['forest green','green'],['graphite gray','gray'],['titanium black','black'],['titanium gray','gray'],['natural titanium','titanium'],['deep purple','purple'],['starlight','starlight'],
+ ['black','black'],['white','white'],['green','green'],['blue','blue'],['gray','gray'],['silver','silver'],['orange','orange'],['purple','purple'],['pink','pink'],['gold','gold'],['red','red'],['brown','brown'],['beige','beige'],['violet','violet'],['navy','navy'],['lavender','lavender'],['cyan','cyan'],['teal','teal'],['titanium','titanium'],['черный','black'],['чёрный','black'],['серый','gray'],['белый','white'],['синий','blue'],['зеленый','green']
+ ];
+ let color='',colorBase='';
+ for(const [label,base] of colors){const re=new RegExp('(?:^|[^\\p{L}])'+label.replace(/ /g,'\\s+')+'(?=$|[^\\p{L}])','iu');if(re.test(v)){color=/^[a-z ]+$/.test(label)?label:base;colorBase=base;break}}
+ if(brand==='samsung'){
+  const aliases={a165:'a16',a275:'a27',a376:'a37',a576:'a57',a075:'a07'};
+  v=v.replace(/\b(?:модель\s*|model\s*)?sm\s*-\s*[a-z0-9]+(?:\/[a-z0-9]+)?\s*\(\s*([asfmz]\s*\d{1,3}(?:\s+(?:ultra|plus|fe|pro|max))*)\s*\)/giu,' $1 ');
+  v=v.replace(/\bsm\s*-\s*(a165|a275|a376|a576|a075)[a-z0-9]*(?:\/[a-z0-9]+)?\b/gi,(_,x)=>aliases[x]);
+  v=v.replace(/\b(?:a165|a275|a376|a576|a075)\b/g,x=>aliases[x]);
  }
- if(!model.some(t=>/\d/.test(t)))return null;
- const modelText=model.join(' '),color=(/\bcloud\s+blush\b/i.test(raw)?'cloudblush':'')||tasnifMatchColor(raw)||((raw.toLowerCase().match(/\b(titanium|silver|purple|pink|orange|beige|violet|navy|lavender|starlight|teal)\b/)||[])[1]||'');
- const network=/\b5\s*g\b/i.test(clean.replace(/\b\d{1,2}\s*g\s*[+/]\s*\d+/gi,''))?'5g':/\b(?:lte|4\s*g)\b/i.test(clean.replace(/\b\d{1,2}\s*g\s*[+/]\s*\d+/gi,''))?'4g':/\bwi[\s-]*fi\b/i.test(clean)?'wifi':'';
- return {type,brand,model:modelText,network,ram,rom,color,used,region,nfc};
+ v=v.replace(/\bnot[e]?\s*(\d+)\b/gi,'note $1').replace(/\b([axmsftz])\s+(\d+[a-z]?)\b/gi,'$1$2').replace(/\bpro\s*\+/gi,'pro plus').replace(/\b(?:модель|model|moldel)\s+[a-z0-9-]{6,}\b/giu,' ').replace(/\b(?:galaxy|dual\s*(?:card|sim)|модель|model|moldel)\b/giu,' ');
+ const pos=v.search(new RegExp('\\b'+brand+'\\b','i'));if(pos<0)return null;
+ let tail=v.slice(pos+brand.length).replace(/^\s+/, '');
+ if(brand==='apple'&&/^(?:iphone|ipad)\b/.test(tail))tail=tail.replace(/^(?:iphone|ipad)\b/,'');
+ tail=tail.replace(/\b(?:eu|ru|pct|global|new|color|wi[\s-]*fi|lte|[45]\s*g)\b/gi,' ').replace(/рст/giu,' ').replace(/\b\d+(?:\.\d+)?\s*(?:inch|inches|дюйм\p{L}*)/giu,' ').replace(/\b(?:gas|jms|sm|v)-[a-z0-9-]+\b/gi,' ');
+ const words=tail.match(/[a-z0-9]+/g)||[],model=[];
+ const qualifiers=new Set(['pro','max','plus','ultra','lite','fe','se','mini','s','t','x','neo','prime','play','power','turbo','speed','air','edge','note','fold','flip']);
+ for(const t of words){if(!model.some(x=>/\d/.test(x))){model.push(t);continue}if(qualifiers.has(t))model.push(t);else break}
+ if(!model.some(x=>/\d/.test(x)))return null;
+ return {type,brand:brand==='apple'?(type==='tablet'?'ipad':'iphone'):brand,model:model.join(' '),network,ram,rom,color,colorBase,used,region,nfc,size};
 }
-function tasnifSpecCompatible(source,t){return !!source&&!!t&&source.type===t.type&&source.brand===t.brand&&source.model===t.model&&source.used===t.used&&(!source.network||!t.network||source.network===t.network)&&(!source.region||!t.region||source.region===t.region)&&['ram','rom','color','nfc'].every(k=>!source[k]||source[k]===t[k])}
+function tasnifSpecCompatible(a,b){
+ if(!a||!b||a.type!==b.type||a.brand!==b.brand||a.model!==b.model||a.used!==b.used)return false;
+ if(a.network&&b.network&&a.network!==b.network)return false;
+ if(a.type==='tablet'&&a.network&&!b.network)return false;
+ if(a.region&&b.region&&a.region!==b.region)return false;
+ if(a.size&&b.size&&Number(a.size)!==Number(b.size))return false;
+ for(const k of ['ram','rom','nfc'])if(a[k]&&a[k]!==b[k])return false;
+ if(a.color){if(!b.color||a.colorBase!==b.colorBase)return false;if(a.color!==a.colorBase&&a.color!==b.color)return false}
+ return true;
+}
 function tasnifUniversalIndex(rows){const idx=new Map();for(const row of rows){const codes=[...new Set([row.barcode,...(row.codes||[])].map(c=>String(c||'').trim()).filter(tasnifBarcode13))];if(!codes.length)continue;for(const name of new Set([row.sku,row.name].filter(Boolean))){const spec=tasnifPhoneSpec(name);if(!spec)continue;const k=spec.type+'|'+spec.brand+'|'+spec.model;if(!idx.has(k))idx.set(k,[]);for(const code of codes)idx.get(k).push({name,code,spec})}}return idx}
 function tasnifUniversalCandidates(name,idx){const source=tasnifPhoneSpec(name);if(!source)return [];const rows=new Map();for(const row of idx.get(source.type+'|'+source.brand+'|'+source.model)||[]){if(tasnifSpecCompatible(source,row.spec))rows.set(row.code,row)}return [...rows.values()]}
+let tasnifDeviceIndexCache=null,tasnifDeviceIndexCatalog=null;
+function tasnifDeviceResolution(name){
+ const catalog=didoxBarcodeCatalog();
+ if(tasnifDeviceIndexCatalog!==catalog){tasnifDeviceIndexCatalog=catalog;tasnifDeviceIndexCache=tasnifUniversalIndex([...barcodeViewRows(),...barcodeRows,...catalog.map(item=>({name:item.name,codes:item.codes}))]);}
+ const id=didoxProductIdMatch(name);
+ const hits=id?.codes?.length?id.codes.map((code,i)=>({code,name:id.names?.[i]||id.name})):id?.ambiguous?[]:tasnifUniversalCandidates(name,tasnifDeviceIndexCache);
+ return {codes:[...new Set(hits.map(h=>h.code).filter(tasnifBarcode13))].sort(),names:[...new Set(hits.map(h=>h.name).filter(Boolean))]};
+}
 function tasnifMatchRows(){
  const catalog=didoxBarcodeCatalog(),byName=didoxBarcodeNameIndex(),cache=new Map(),skuIndex=tasnifSkuSafeIndex(),universalIndex=tasnifUniversalIndex([...barcodeViewRows(),...barcodeRows,...catalog.flatMap(item=>(item.codes||[]).map(barcode=>({name:item.name,barcode})))]);
  const output=tasnifRows().filter(x=>{
@@ -892,6 +928,7 @@ function tasnifMatchRows(){
   const universal=tasnifUniversalCandidates(x.name,universalIndex);
   if(!saved?.manual&&universal.length===1){const u=universal[0];if(saved?.barcode!==u.code||savedName!==u.name){tasnifMatches[key]={uprName:u.name,barcode:u.code};tasnifMatchAutoDirty=true}return {...x,key,uprStyleName:u.name,uprName:u.name,uprCodes:[u.code],effectiveBarcode:u.code,matchPercent:100,status:'matched',exact:true,auto:true};}
   if(!saved?.manual&&universal.length>1){const codes=universal.map(u=>u.code).sort(),names=[...new Set(universal.map(u=>u.name))];const value={uprName:names.join(' / '),uprNames:names,barcodes:codes,barcode:'',multi:true};if(JSON.stringify(saved)!==JSON.stringify(value)){tasnifMatches[key]=value;tasnifMatchAutoDirty=true}return {...x,key,uprStyleName:uprStandardName,uprName:value.uprName,uprCodes:codes,effectiveBarcode:'',matchPercent:100,status:'matched',exact:true,auto:true};}
+  if(!saved?.manual&&tasnifPhoneSpec(x.name)){if(saved&&!saved.manual){delete tasnifMatches[key];tasnifMatchAutoDirty=true;}const spec=tasnifPhoneSpec(x.name),pool=universalIndex.get(spec.type+'|'+spec.brand+'|'+spec.model)||[];return {...x,key,uprStyleName:uprStandardName,uprName:'',uprCodes:[],effectiveBarcode:'',status:'missing',reason:pool.length?'Model mavjud, lekin parametrlar mos emas':'UPR katalogida mos kodli model topilmadi',exact:false,auto:false};}
   const skuMatches=skuIndex.get(JSON.stringify([tasnifDeviceType(uprStandardName),tasnifSkuSafeKey(uprStandardName)]))||skuIndex.get(JSON.stringify([tasnifDeviceType(x.name),tasnifSkuSafeKey(x.name)]));
   const catalogExact=byName.get(tasnifNameKey(uprStandardName));
   if(!saved?.manual&&skuMatches?.size>1){
@@ -1041,7 +1078,11 @@ function tasnifResolved(x,uprIndex,context){
  const catalog=context?.catalog||didoxBarcodeCatalog(),byName=context?.byName||new Map(catalog.map(item=>[item.key,item]));
  const saved=tasnifMatches[key],savedCode=typeof saved==='string'?saved:saved?.barcode;
  const savedName=typeof saved==='object'?saved?.uprName:'';
- if(!saved?.manual&&!tasnifBarcode13(x.barcode)&&saved?.multi&&saved.barcodes?.length&&saved.barcodes.every(tasnifBarcode13))return {...x,uprName:saved.uprName,effectiveBarcode:saved.barcodes.join(' / '),effectiveBarcodes:saved.barcodes,barcodeSource:'UPR — barcha shtrix-kodlar'};
+ if(!saved?.manual&&!tasnifBarcode13(x.barcode)&&tasnifPhoneSpec(x.name)){
+  const result=tasnifDeviceResolution(x.name);
+  if(result.codes.length)return {...x,uprName:result.names.join(' / '),effectiveBarcode:result.codes.join(' / '),effectiveBarcodes:result.codes,barcodeSource:'UPR — barcha shtrix-kodlar'};
+  return {...x,uprName:'',effectiveBarcode:'',effectiveBarcodes:[],barcodeSource:'Qurilma katalogida ishonchli shtrix-kod topilmadi'};
+ }
  const idMatch=!saved?.manual&&!tasnifBarcode13(x.barcode)?didoxProductIdMatch(x.name):null;if(idMatch)return {...x,uprName:idMatch.name||'',effectiveBarcode:idMatch.code||(idMatch.codes||[]).join(' / '),effectiveBarcodes:idMatch.codes||[],barcodeSource:idMatch.source||'Tovar ID — tekshirish kerak'};
  const nameKey=tasnifNameKey(x.name);let chosen=(savedName&&byName.get(tasnifNameKey(savedName)))||byName.get(nameKey)||byName.get(tasnifNameKey(tasnifUprStyleName(x.name)));
  if(!chosen){if(context?.candidates?.has(nameKey))chosen=context.candidates.get(nameKey);else{chosen=tasnifPhoneCandidate(x.name,catalog)?.item||(!normalizedPhoneBrand(x.name)?tasnifBarcodeNameCandidate(x.name,catalog)?.item:null)||tasnifAutoUprCandidate(tasnifUprStyleName(x.name),catalog)||tasnifAutoUprCandidate(x.name,catalog);context?.candidates?.set(nameKey,chosen)}}
