@@ -897,7 +897,8 @@ function tasnifSpecCompatible(a,b){
  if(a.type==='tablet'&&a.network&&!b.network)return false;
  if(a.region&&b.region&&a.region!==b.region)return false;
  if(a.size&&b.size&&Number(a.size)!==Number(b.size))return false;
- for(const k of ['ram','rom','nfc'])if(a[k]&&a[k]!==b[k])return false;
+ for(const k of ['ram','rom'])if(a[k]&&a[k]!==b[k])return false;
+ if(a.nfc&&b.nfc&&a.nfc!==b.nfc)return false;
  if(a.color){if(!b.color||a.colorBase!==b.colorBase)return false;if(a.color!==a.colorBase&&a.color!==b.color)return false}
  return true;
 }
