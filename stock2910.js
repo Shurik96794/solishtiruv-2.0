@@ -14,22 +14,26 @@
  const fixed=(n,p)=>{fail(typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<9e12,'Miqdor yoki summa xato');const s=n.toFixed(p);fail(Number(s)===n,'Kasr aniqligi mos emas');return BigInt(s.replace('.',''))};
  const asNumber=(n,p)=>{const v=Number(n)/10**p;fail(fixed(v,p)===n,'Son aniqligi yo‘qolishi mumkin');return v};
  const fmt=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:6});
- function moment(a){
+ function moment(a,liveApi=false){
   fail(typeof a==='string'&&/^\d{14}$/.test(a),'Eksport sanasi xato');
   const iso=a.slice(0,4)+'-'+a.slice(4,6)+'-'+a.slice(6,8)+'T'+a.slice(8,10)+':'+a.slice(10,12)+':'+a.slice(12);
   const ms=Date.parse(iso+'+05:00');
-  fail(Number.isFinite(ms)&&new Date(ms+18000000).toISOString().slice(0,19)===iso&&ms<=Date.now()+300000,'Kompyuter yoki eksport sanasini tekshiring');
+  fail(Number.isFinite(ms)&&new Date(ms+18000000).toISOString().slice(0,19)===iso&&(liveApi||ms<=Date.now()+300000),'Kompyuter yoki eksport sanasini tekshiring');
   return {ms,label:iso.replace('T',' ')};
  }
- function parse(raw,expected='',fresh=false){
+ function parse(raw,expected='',fresh=false,source='file'){
   fail(typeof raw==='string'&&raw.length<32000000,'Eksport hajmi mos emas');
   const d=JSON.parse(raw.replace(/^\uFEFF/,''));
   fail(d.version===6&&d.account==='2910'&&d.verifiedMarks===false,'2910 V6 qoldig‘i talab qilinadi');
   const base=String(d.base??expected).toLowerCase();
   fail(baseRE.test(base)&&(!expected||base===expected),'Baza nomi mos emas');
   if(fresh)fail(d.base===base,'Eksportda baza identifikatori yo‘q');
-  const when=moment(d.at);
-  if(fresh)fail(Date.now()-when.ms<=1800000,'Eksport 30 daqiqadan eski');
+  const liveApi=fresh&&source==='api', receivedAt=liveApi?Date.now():null;
+  const when=moment(d.at,liveApi);
+  // Live API requests are freshly fetched without cache. Preserve the server's
+  // time while allowing a different clock in the 1C session; never relax file imports.
+  if(liveApi)fail(Math.abs(receivedAt-when.ms)<=86400000,'1C eksport sanasi 24 soatdan ortiq farq qiladi');
+  else if(fresh)fail(Date.now()-when.ms<=1800000,'Eksport 30 daqiqadan eski');
   fail(Array.isArray(d.controls)&&d.controls.length>0&&d.controls.length<=1000&&Array.isArray(d.rows)&&d.rows.length<=MAX_ROWS,'Eksport tuzilishi mos emas');
   const controls=new Map(),groups=new Map(),seen=new Set();
   let allQty=0n,allAmount=0n,expanded=0;
@@ -75,7 +79,7 @@
    rows.push([g.company,g.inn,g.item,g.mxik,b,'','',qty,amount/qty,amount]);
   }
   fail(rows.length>0,'Bo‘sh qoldiq avtomatik almashtirilmaydi');
-  return {base,at:d.at,ms:when.ms,date:when.label,orgs,rows,expanded,missing,qty:asNumber(allQty,6),amount:asNumber(allAmount,2)};
+  return {base,at:d.at,ms:when.ms,date:when.label,receivedAt,orgs,rows,expanded,missing,qty:asNumber(allQty,6),amount:asNumber(allAmount,2)};
  }
  const rowInn=r=>String(r[1]??'').trim();
  const split=rows=>rows.flatMap(r=>{
@@ -110,7 +114,7 @@
     fail(p&&x.at>p.at,'Avto uchun yangi eksport kerak: '+x.base);
     fail(sameRows(all.filter(r=>own.has(rowInn(r))),p.signature),'Mahalliy qoldiq tahrirlangan: '+x.base);
    }
-   sources[x.base]={at:x.at,orgs:x.orgs,count:x.rows.length,qty:x.qty,amount:x.amount,missing:x.missing,signature:JSON.stringify(x.rows)};
+   sources[x.base]={at:x.at,receivedAt:x.receivedAt??null,orgs:x.orgs,count:x.rows.length,qty:x.qty,amount:x.amount,missing:x.missing,signature:JSON.stringify(x.rows)};
   }
   const old=all.filter(r=>inns.has(rowInn(r))),others=all.filter(r=>!inns.has(rowInn(r)));
   for(const r of others)fail(!names.has(norm(r[0])),'Saqlangan korxona nomi/STIR ziddiyati');
@@ -149,13 +153,13 @@
  const page=()=>`<section class="panel" id="stock2910" style="max-width:1150px">
  <style>#stock2910 h3{margin:0 0 4px;font-size:22px}#stock2910 .s2910-head,#stock2910 .s2910-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}#stock2910 .s2910-actions{justify-content:flex-start;margin:15px 0}#stock2910 select{max-width:100%;min-width:220px}#stock2910 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#stock2910 td,#stock2910 th{padding:11px 8px;text-align:left;border-bottom:1px solid var(--app-border)}#stock2910 td.num,#stock2910 th.num{text-align:right;white-space:nowrap}#stock2910 .s2910-info{margin:16px 0;padding:14px;border:1px solid var(--app-border);border-radius:10px}#stock2910 .s2910-table{overflow-x:auto}#stock2910 [hidden]{display:none!important}#stock2910 .muted{font-size:13px}</style>
  <div class="s2910-head"><div><h3>1C qoldiqlarini yangilash</h3><small class="muted">2910 · Joriy qoldiq</small></div><button class="secondary" type="button" data-id="check">Ulanishni tekshirish</button></div>
- <div class="s2910-actions"><label for="s2910-base">Baza:</label><select id="s2910-base" data-id="base"><option value="">Barcha ulangan bazalar</option></select><button class="primary" type="button" data-id="refresh" disabled>↻ Qoldiqni yangilash</button><button class="secondary" type="button" data-id="auto" disabled>Avto yoqish</button></div>
+ <div class="s2910-actions"><label for="s2910-base">Baza:</label><select id="s2910-base" data-id="base"><option value="">Barcha sozlangan bazalar</option></select><button class="primary" type="button" data-id="refresh" disabled>↻ Qoldiqni yangilash</button><button class="secondary" type="button" data-id="auto" disabled>Avto yoqish</button></div>
  <div class="s2910-info" role="status" data-id="status">Ulanish tekshirilmoqda…</div>
  <div data-id="preview" hidden><h4>Yuklashdan oldingi nazorat</h4><div class="s2910-table" data-id="newrows"></div><div class="s2910-actions"><button class="primary" data-id="confirm" type="button">Tasdiqlash va yuklash</button><button class="secondary" data-id="cancel" type="button">Bekor qilish</button></div></div>
  <h4>Oxirgi muvaffaqiyatli yuklashlar</h4><div class="s2910-table" data-id="records"></div>
  <div class="s2910-actions"><button class="secondary" data-id="open" type="button">1C qoldig‘ini ochish</button><button class="secondary" data-id="filebtn" type="button">JSON zaxira orqali yuklash</button><input data-id="file" type="file" accept=".json" multiple hidden><button class="secondary" data-id="undo" type="button" disabled>Oxirgi yuklashni tiklash</button></div>
  <p class="muted">Faqat tanlangan bazalarning STIRlari almashtiriladi. Shtrix-kodlar va seriyalar ham yangi eksportga mos yangilanadi. Markirovka olinmaydi. Ma’lumot joriy Chrome profilida saqlanadi.</p></section>`;
- function tabRequest(op,args={},timeout=85000){
+ function tabRequest(op,args={},timeout=105000){
   const id=crypto.randomUUID();
   return new Promise((resolve,reject)=>{
    const listener=e=>{if(e.source!==window||e.origin!==location.origin||e.data?.channel!=='stock2910:response'||e.data.id!==id)return;
@@ -172,7 +176,7 @@
   ['Baza','Korxona / STIR','Eksport vaqti','SKU','Miqdor','Summa, so‘m'].forEach((v,i)=>{const c=document.createElement('th');c.textContent=v;if(i>=3)c.className='num';head.append(c)});
   const body=t.createTBody();
   for(const x of data){
-   const row=body.insertRow(),values=[x.base,x.orgs.map(o=>o.company+' · '+o.inn).join(' / '),moment(x.at).label,x.count??x.rows.length,fmt(x.qty),fmt(x.amount)];
+   const row=body.insertRow(),values=[x.base,x.orgs.map(o=>o.company+' · '+o.inn).join(' / '),moment(x.at,!!x.receivedAt).label+(x.receivedAt?' / olindi: '+new Date(x.receivedAt).toLocaleTimeString('uz-UZ',{timeZone:'Asia/Tashkent',hour:'2-digit',minute:'2-digit',second:'2-digit'}):''),x.count??x.rows.length,fmt(x.qty),fmt(x.amount)];
    values.forEach((v,i)=>{const cell=row.insertCell();cell.textContent=v;if(i>=3)cell.className='num'});
   }
   container.append(t);
@@ -187,13 +191,13 @@
   async function list(){
    const old=el('base').value;
    tabs=await tabRequest('list',{},2000);fail(Array.isArray(tabs),'Kengaytma javobi mos emas');
-   el('base').replaceChildren(new Option('Barcha ulangan bazalar',''));
+   el('base').replaceChildren(new Option('Barcha sozlangan bazalar',''));
    for(const b of tabs){const o=new Option(b.base+(b.duplicate?' (ikkita oyna)':''),b.base);o.disabled=!!b.duplicate;el('base').add(o)}
    if(tabs.some(b=>b.base===old&&!b.duplicate))el('base').value=old;
    sync();
   }
   async function check(){
-   try{await list();status(tabs.length?tabs.length+' ta 1C baza oynasi topildi. Har birida 2910 hisobotini oching.':'1C Web bazasini oching va tizimga kiring.')}
+   try{await list();status(tabs.some(t=>t.mode==='api')?tabs.length+' ta API bazasi sozlangan. Qoldiqni yangilash tugmasini bosing.':(tabs.length?tabs.length+' ta 1C baza oynasi topildi. 3.0 API kengaytmasi orqali hisobot ochmasdan ishlashingiz mumkin.':'Solishtiruv 2910 API kengaytmasini sozlang.'))}
    catch(e){tabs=[];sync();status(e.message+'. JSON zaxira importi mavjud.')}
    await records().catch(e=>status(e.message));
   }
@@ -205,9 +209,9 @@
     fail(ids.length,'1C bazasi tanlanmagan');fail(!tabs.some(t=>ids.includes(t.base)&&t.duplicate),'Bir baza ikki tabda ochilgan');
     const batch=[];
     for(let i=0;i<ids.length;i++){
-     fail(connected()&&epoch===run,'Yangilash to‘xtatildi');status('Qoldiq olinmoqda: '+ids[i]+' ('+(i+1)+'/'+ids.length+')');
+     fail(connected()&&epoch===run,'Yangilash to‘xtatildi');status('1C qoldig‘i olinmoqda: '+ids[i]+' ('+(i+1)+'/'+ids.length+')');
      const raw=await tabRequest('capture',{base:ids[i]});
-     batch.push(parse(raw,ids[i],true));
+     batch.push(parse(raw,ids[i],true,tabs.some(t=>t.base===ids[i]&&t.mode==='api')?'api':'web'));
     }
     fail(connected()&&epoch===run,'Yangilash to‘xtatildi');
     if(isAuto){await apply(dbOpen,batch,true);status('Avtomatik yangilandi: '+ids.join(', '));await records()}
@@ -226,7 +230,7 @@
   el('auto').onclick=()=>{
    if(timer){stop();status('Avto to‘xtatildi');return}
    if(!autoBases.length){status('Avval qoldiqni yuklang');return}
-   if(!confirm('1C va Solishtiruv ochiq turganda shu bazalar har 15 daqiqada yangilansinmi?'))return;
+   if(!confirm('Solishtiruv ochiq turganda shu bazalar har 15 daqiqada yangilansinmi?'))return;
    timer=setInterval(()=>{if(!connected()){stop();return}capture(true)},900000);el('auto').textContent='Avto to‘xtatish';status('15 daqiqalik avtomatik kuzatuv yoqildi');
   };
   el('cancel').onclick=()=>{pending=null;el('preview').hidden=true;status('Yuklash bekor qilindi')};
