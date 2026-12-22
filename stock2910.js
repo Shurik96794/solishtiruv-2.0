@@ -60,6 +60,27 @@
   }
   return out;
  }
+ function productRows(data,map,scope='all'){
+  const out=[];
+  for(const x of data){
+   const rows=x.rows||JSON.parse(x.signature);
+   for(const r of rows){
+    const inn=rowInn(r);if(!groupMatch(map,inn,scope))continue;
+    out.push({base:x.base,inn,company:String(r[0]),group:groupOf(map,inn),item:String(r[2]),mxik:String(r[3]||''),barcode:String(r[4]||''),qty:r[7],amount:r[9],count:1});
+   }
+  }
+  return out;
+ }
+ function productIssues(rows){
+  let barcode=0,mxik=0,negative=0;
+  for(const r of rows){if(!r.barcode)barcode++;if(!r.mxik)mxik++;if(r.qty<0||r.amount<0)negative++}
+  return {barcode,mxik,negative};
+ }
+ function filterProducts(rows,{query='',base='',inn='',quality='',order='amount'}={}){
+  const q=norm(query);
+  const test=r=>quality==='barcode'?!r.barcode:quality==='mxik'?!r.mxik:quality==='negative'?r.qty<0||r.amount<0:true;
+  return rows.filter(r=>(!base||r.base===base)&&(!inn||r.inn===inn)&&test(r)&&(!q||norm([r.item,r.mxik,r.barcode,r.company,r.inn].join(' ')).includes(q))).sort((a,b)=>(order==='name'?a.item.localeCompare(b.item):order==='qty'?b.qty-a.qty:b.amount-a.amount)||a.item.localeCompare(b.item)||a.inn.localeCompare(b.inn));
+ }
  function groupSummary(tabs,sources,map,scope,dir=[]){
   const firms=companyCatalog(sources,dir).filter(c=>groupMatch(map,c.inn,scope));
   const bases=new Set(),loadedInns=new Set();let qty=0n,amount=0n;
@@ -277,21 +298,40 @@
  #stock2910 .s2910-pill.bad{color:#b45309;background:#fff3df;border-color:#f3d3a3}
  #stock2910 .s2910-pager{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--app-border)}
  #stock2910 .s2910-pager button{padding:6px 12px}
+ #stock2910 .s2910-viewtabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--app-border);padding:0 16px}
+ #stock2910 .s2910-viewtabs button{border:0;border-radius:0;background:transparent!important;color:var(--app-muted)!important;box-shadow:none;padding:12px 14px;border-bottom:2px solid transparent;font-weight:600}
+ #stock2910 .s2910-viewtabs button[aria-pressed="true"]{color:var(--app-accent)!important;border-bottom-color:var(--app-accent)}
+ #stock2910 .s2910-dashboard-main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;margin:0 0 18px}
+ #stock2910 .s2910-insight{border:1px solid var(--app-border);border-radius:12px;padding:15px;min-width:0}
+ #stock2910 .s2910-insight h4{font-size:14px;margin:0 0 12px}
+ #stock2910 .s2910-rank-row{margin:10px 0}
+ #stock2910 .s2910-rank-label{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;font-size:12px}
+ #stock2910 .s2910-rank-label span:first-child{overflow-wrap:anywhere;min-width:0}
+ #stock2910 .s2910-rank-label strong{white-space:nowrap;font-variant-numeric:tabular-nums;font-size:11px}
+ #stock2910 .s2910-rank-track{height:5px;background:var(--app-soft);border-radius:6px;margin-top:6px;overflow:hidden}
+ #stock2910 .s2910-rank-fill{height:100%;background:var(--app-accent);border-radius:6px}
+ #stock2910 .s2910-quality{display:grid;gap:8px}
+ #stock2910 .s2910-quality button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px;background:var(--app-soft)!important;color:var(--app-text)!important;padding:10px 12px;font-size:12px;border:1px solid var(--app-border);box-shadow:none}
+ #stock2910 .s2910-quality button:hover{border-color:var(--app-accent)}
+ #stock2910 .s2910-quality button strong{font-size:17px;font-variant-numeric:tabular-nums}
+ #stock2910 .s2910-company-link{border:0;background:transparent!important;color:var(--app-accent)!important;padding:0;text-align:left;white-space:normal;box-shadow:none;text-decoration:underline;text-underline-offset:3px;font:inherit}
  #stock2910 .s2910-settings{margin:12px 0;box-shadow:none}
  #stock2910 .s2910-settings[open]>summary{margin-bottom:12px}
  #stock2910 .s2910-empty{padding:24px;text-align:center;color:var(--app-muted)}
  @media(max-width:1100px){#stock2910 .s2910-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}}
- @media(max-width:700px){#stock2910{padding:12px!important}#stock2910 .s2910-groups{grid-template-columns:1fr}#stock2910 select{min-width:0}#stock2910 .s2910-kpi{padding:12px}#stock2910 .s2910-toolbar{width:100%}#stock2910 .s2910-toolbar select{flex:1}#stock2910 .s2910-section-head,#stock2910 .s2910-section-body{padding:12px}}
+ @media(max-width:700px){#stock2910 .s2910-dashboard-main{grid-template-columns:1fr}#stock2910{padding:12px!important}#stock2910 .s2910-groups{grid-template-columns:1fr}#stock2910 select{min-width:0}#stock2910 .s2910-kpi{padding:12px}#stock2910 .s2910-toolbar{width:100%}#stock2910 .s2910-toolbar select{flex:1}#stock2910 .s2910-section-head,#stock2910 .s2910-section-body{padding:12px}}
  
  </style>
  <div class="s2910-head"><div><h3 data-id="scope-label">Barcha korxonalar</h3><small class="muted">2910 hisob · Joriy qoldiq</small></div><div class="s2910-toolbar"><button class="secondary" type="button" data-id="check">Ulanishni tekshirish</button></div></div>
  <div class="s2910-dashboard" data-id="dashboard" aria-label="Jami qoldiq"></div>
  <div class="s2910-groups" data-id="groups" aria-label="Faoliyat kesimlari"></div>
  <div class="s2910-scope"><button class="secondary" type="button" data-scope="all">Barcha korxonalar</button><button class="secondary" type="button" data-scope="">Biriktirilmagan <span data-id="unassigned-count"></span></button></div>
+ <div class="s2910-dashboard-main"><div class="s2910-insight"><h4>Qoldiq summasi bo‘yicha yirik korxonalar</h4><div data-id="rank"></div></div><div class="s2910-insight"><h4>Ma’lumotlar sifati</h4><div class="s2910-quality" data-id="quality"></div><p class="muted" style="margin:9px 0 0">Shtrix-kod yoki MXIK tasdiqlanmagan satrlarni alohida tekshiring.</p></div></div>
  <div class="s2910-section"><div class="s2910-section-head"><h4>1C dan qoldiq olish</h4><div class="s2910-toolbar"><label for="s2910-base">Baza:</label><select id="s2910-base" data-id="base"><option value="">Barcha sozlangan bazalar</option></select><button class="primary" type="button" data-id="refresh" disabled>↻ Qoldiqni yangilash</button></div></div><div class="s2910-section-body"><div class="s2910-table" data-id="base-status"></div><div class="s2910-info" role="status" data-id="status">Ulanish tekshirilmoqda…</div><small class="muted">Avto: 15 daqiqada, sayt ochiq turganda. Birinchi yuklash nazorat qilinadi; qo‘lda tahrirlash vaqtida pauza qilinadi.</small></div></div>
  <div class="s2910-section" data-id="preview" hidden><div class="s2910-section-head"><h4>Yuklashdan oldingi nazorat</h4></div><div class="s2910-section-body"><div class="s2910-table" data-id="newrows"></div><label data-id="auto-offer" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input data-id="auto-on-confirm" type="checkbox" checked> Tasdiqlagandan keyin har 15 daqiqada avtomatik yangilash</label><div class="s2910-actions"><button class="primary" data-id="confirm" type="button">Tasdiqlash va yuklash</button><button class="secondary" data-id="cancel" type="button">Bekor qilish</button></div></div></div>
- <div class="s2910-section"><div class="s2910-section-head"><div><h4>Korxonalar qoldig‘i</h4><small class="muted" data-id="result-count">Yuklangan korxonalar</small></div><button class="secondary" data-id="open" type="button">Tovarlar kesimini ochish</button></div>
- <div class="s2910-section-body"><div class="s2910-toolbar"><input data-id="records-search" type="search" placeholder="Korxona nomi yoki STIR" aria-label="Qoldiqdan korxonani qidirish"><select data-id="records-base" aria-label="Baza bo‘yicha filtrlash"><option value="">Barcha bazalar</option></select><select data-id="records-sort" aria-label="Tartiblash"><option value="amount">Summa: katta → kichik</option><option value="qty">Miqdor: katta → kichik</option><option value="name">Korxona nomi: A–Z</option></select><button class="secondary" data-id="reset-filters" type="button">Tozalash</button></div></div>
+ <div class="s2910-section"><div class="s2910-section-head"><div><h4 data-id="detail-heading">Korxonalar qoldig‘i</h4><small class="muted" data-id="result-count">Yuklangan korxonalar</small></div><button class="secondary" data-id="open" type="button">Umumiy 1C qoldig‘i</button></div>
+ <div class="s2910-viewtabs"><button type="button" data-view="companies" aria-pressed="true">Korxonalar</button><button type="button" data-view="products" aria-pressed="false">Tovarlar</button></div>
+ <div class="s2910-section-body"><div class="s2910-toolbar"><input data-id="records-search" type="search" placeholder="Korxona nomi yoki STIR" aria-label="Qoldiqdan korxonani qidirish"><select data-id="records-base" aria-label="Baza bo‘yicha filtrlash"><option value="">Barcha bazalar</option></select><select data-id="records-sort" aria-label="Tartiblash"><option value="amount">Summa: katta → kichik</option><option value="qty">Miqdor: katta → kichik</option><option value="name">Nomi: A–Z</option></select><select data-id="product-firm" aria-label="Korxona" hidden><option value="">Barcha korxonalar</option></select><select data-id="product-quality" aria-label="Ma’lumot sifati" hidden><option value="">Barcha tovarlar</option><option value="barcode">Shtrixi tasdiqlanmagan</option><option value="mxik">MXIK yo‘q</option><option value="negative">Manfiy qoldiq</option></select><button class="secondary" data-id="reset-filters" type="button">Tozalash</button></div></div>
  <div class="s2910-table" data-id="records"></div><div class="s2910-pager"><small class="muted" data-id="page-info"></small><div class="s2910-toolbar"><button class="secondary" data-id="prev" type="button">‹ Oldingi</button><button class="secondary" data-id="next" type="button">Keyingi ›</button></div></div></div>
  <details class="s2910-settings" data-id="settings"><summary>Korxonalarni faoliyatga biriktirish</summary><p class="muted">STIR bo‘yicha faoliyat tanlang. Do‘kon rekvizitlaridagi aniq faoliyat avtomatik qo‘llanadi; qo‘lda tanlov ustun.</p><input data-id="company-search" type="search" placeholder="Korxona nomi yoki STIR" aria-label="Korxonani qidirish"><div class="s2910-table" data-id="assignments"></div></details>
  <details class="s2910-settings"><summary>Qo‘shimcha amallar va zaxira</summary><div class="s2910-actions"><button class="secondary" data-id="filebtn" type="button">JSON zaxira orqali yuklash</button><input data-id="file" type="file" accept=".json" multiple hidden><button class="secondary" data-id="undo" type="button" disabled>Oxirgi yuklashni tiklash</button></div><p class="muted">Tanlangan bazadagi barcha korxonalar birga yangilanadi; faoliyat kesimi faqat ko‘rinishni ajratadi. Shtrix-kodlar va seriyalar ham yangi eksportga mos yangilanadi. Markirovka olinmaydi. Ma’lumot joriy Chrome profilida saqlanadi.</p></details></section>`;
@@ -391,7 +431,7 @@
   const body=t.createTBody(),display=options.pageSize?firms.slice(options.page*options.pageSize,(options.page+1)*options.pageSize):firms;
   for(const x of display){
    const row=body.insertRow(),company=row.insertCell(),name=document.createElement('span'),inn=document.createElement('small');
-   name.className='s2910-company';name.textContent=x.company;inn.className='s2910-sub';inn.textContent=x.inn;company.append(name,inn);
+   name.className='s2910-company';name.textContent=x.company;inn.className='s2910-sub';inn.textContent=x.inn;if(options.onCompany){const link=document.createElement('button');link.type='button';link.className='s2910-company-link';link.textContent=x.company;link.onclick=()=>options.onCompany(x.inn);name.replaceChildren(link)}company.append(name,inn);
    row.insertCell().textContent=baseLabel(x.base);row.insertCell().append(pill(groupLabel(x.group),x.group?'good':''));
    const date=row.insertCell();date.textContent=moment(x.at,!!x.receivedAt).label;
    if(x.receivedAt){const small=document.createElement('small');small.className='s2910-sub';small.textContent='Olindi: '+new Date(x.receivedAt).toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent',dateStyle:'short',timeStyle:'short'});date.append(small)}
@@ -401,9 +441,26 @@
   [options.pageSize?'Jami (filtr bo‘yicha)':'Jami','','','',fmt(all.skus),exactDisplay(all.qty,6),exactDisplay(all.amount,2)].forEach((v,i)=>{const c=total.insertCell();c.textContent=v;c.style.fontWeight='bold';if(i>=4)c.className='num'});
   container.append(t);
  }
+ function productTable(container,rows,page,pageSize,empty){
+  container.replaceChildren();
+  if(!rows.length){const p=document.createElement('div');p.className='s2910-empty';p.textContent=empty;container.append(p);return}
+  const t=document.createElement('table'),head=t.createTHead().insertRow();
+  ['Tovar nomi','Korxona / STIR','Baza','MXIK','Shtrix-kod','Miqdor','Summa, so‘m'].forEach((v,i)=>{const c=document.createElement('th');c.textContent=v;if(i>=5)c.className='num';head.append(c)});
+  const body=t.createTBody();
+  for(const x of rows.slice(page*pageSize,(page+1)*pageSize)){
+   const r=body.insertRow(),item=r.insertCell(),name=document.createElement('span');name.className='s2910-company';name.textContent=x.item;item.append(name);
+   const firm=r.insertCell(),n=document.createElement('span'),inn=document.createElement('small');n.textContent=x.company;n.className='s2910-company';inn.textContent=x.inn;inn.className='s2910-sub';firm.append(n,inn);
+   r.insertCell().textContent=baseLabel(x.base);
+   r.insertCell().append(x.mxik||pill('Yo‘q','bad'));r.insertCell().append(x.barcode||pill('Tasdiqlanmagan','bad'));
+   [fmt(x.qty),fmt(x.amount)].forEach(v=>{const c=r.insertCell();c.textContent=v;c.className='num'});
+  }
+  const total=totals(rows),footer=t.createTFoot().insertRow();
+  ['Jami (filtr bo‘yicha)','','','',fmt(rows.length)+' satr',exactDisplay(total.qty,6),exactDisplay(total.amount,2)].forEach((v,i)=>{const c=footer.insertCell();c.textContent=v;if(i>=5)c.className='num';c.style.fontWeight='bold'});
+  container.append(t);
+ }
  function bind(root,dbOpen,openPage,initialScope='all',onScopeChange,readDirectory=()=>[]){
   const el=id=>root.querySelector('[data-id="'+id+'"]'),status=s=>{el('status').textContent=s};
-  let tabs=[],pending=null,busy=false,fromWeb=false,epoch=0,firmRows=[],recordPage=0;
+  let tabs=[],pending=null,busy=false,fromWeb=false,epoch=0,firmRows=[],stockProducts=[],recordPage=0,view='companies';
   const PAGE_SIZE=25;
   startAuto(dbOpen);
   let scope=initialScope==='all'||initialScope===''||ownGroup(initialScope)?initialScope:'all', state={sources:{}}, overrides=Object.create(null), dir=[], groupMap=Object.create(null);
@@ -419,21 +476,50 @@
   function renderDashboard(){
    const h=el('dashboard');h.replaceChildren();
    const x=totals(firmRows),stats=groupSummary(tabs,state.sources,groupMap,scope,dir);
-   const cards=[['Jami summa',firmRows.length?exactDisplay(x.amount,2):'—','so‘m'],['Miqdor',firmRows.length?exactDisplay(x.qty,6):'—','dona'],['SKU',firmRows.length?fmt(x.skus):'—','korxonalar bo‘yicha'],['Korxonalar',fmt(x.companies),fmt(stats.orgs)+' ta ma’lumotnomada · '+fmt(x.bases)+' ta yuklangan baza']];
+   const cards=[['Jami summa',firmRows.length?exactDisplay(x.amount,2):'—','so‘m'],['Miqdor',firmRows.length?exactDisplay(x.qty,6):'—','dona'],['SKU satrlari',firmRows.length?fmt(x.skus):'—','korxonalar bo‘yicha'],['Korxonalar',fmt(x.companies),fmt(stats.orgs)+' ta ma’lumotnomada · '+fmt(x.bases)+' ta yuklangan baza']];
    for(const [label,value,note] of cards){const c=document.createElement('div');c.className='s2910-kpi';const l=document.createElement('span'),v=document.createElement('strong'),n=document.createElement('span');l.className='k-label';l.textContent=label;v.textContent=value;n.className='k-note';n.textContent=note;c.append(l,v,n);h.append(c)}
   }
+  function renderInsights(){
+   const rank=el('rank');rank.replaceChildren();
+   const top=firmRows.filter(r=>r.amount>0).sort((a,b)=>b.amount-a.amount).slice(0,5);
+   if(!top.length){const p=document.createElement('p');p.className='muted';p.textContent='Musbat qoldiq summasi mavjud emas.';rank.append(p)}
+   for(const x of top){
+    const row=document.createElement('div'),label=document.createElement('div'),name=document.createElement('span'),value=document.createElement('strong'),track=document.createElement('div'),fill=document.createElement('div');
+    row.className='s2910-rank-row';label.className='s2910-rank-label';name.textContent=x.company;value.textContent=fmt(x.amount)+' so‘m';track.className='s2910-rank-track';fill.className='s2910-rank-fill';fill.style.width=Math.min(100,100*x.amount/top[0].amount)+'%';track.append(fill);label.append(name,value);row.append(label,track);rank.append(row);
+   }
+   const issues=productIssues(stockProducts),quality=el('quality');quality.replaceChildren();
+   for(const [key,title] of [['barcode','Shtrix tasdiqlanmagan'],['mxik','MXIK mavjud emas'],['negative','Manfiy qoldiq yoki summa']]){
+    const b=document.createElement('button'),lbl=document.createElement('span'),count=document.createElement('strong');b.type='button';lbl.textContent=title;count.textContent=fmt(issues[key]);b.append(lbl,count);b.disabled=!stockProducts.length;b.onclick=()=>setView('products','',key);quality.append(b);
+   }
+  }
+  function setView(next,inn='',quality=''){
+   view=next;recordPage=0;
+   el('records-search').value='';el('records-base').value='';el('records-sort').value='amount';
+   el('product-firm').value='';el('product-quality').value=quality;
+   renderRecords();
+   if(inn){el('product-firm').value=inn;renderRecords()}
+  }
   function renderRecords(){
+   const isProduct=view==='products';
+   root.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
+   el('detail-heading').textContent=isProduct?'Tovarlar qoldig‘i':'Korxonalar qoldig‘i';
+   el('records-search').placeholder=isProduct?'Tovar nomi, MXIK, shtrix-kod yoki STIR':'Korxona nomi yoki STIR';
+   el('product-firm').hidden=!isProduct;el('product-quality').hidden=!isProduct;
    const old=el('records-base').value,bases=[...new Set(firmRows.map(x=>x.base))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
    el('records-base').replaceChildren(new Option('Barcha bazalar',''));for(const b of bases)el('records-base').add(new Option(baseLabel(b),b));if(bases.includes(old))el('records-base').value=old;
-   const list=filterFirms(firmRows,el('records-search').value,el('records-base').value,el('records-sort').value),pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));recordPage=Math.min(Math.max(0,recordPage),pages-1);
+   const firm=el('product-firm'),oldFirm=firm.value;firm.replaceChildren(new Option('Barcha korxonalar',''));for(const r of firmRows.slice().sort((a,b)=>a.company.localeCompare(b.company)))firm.add(new Option(r.company+' · '+r.inn,r.inn));if(firmRows.some(r=>r.inn===oldFirm))firm.value=oldFirm;
+   const query=el('records-search').value,base=el('records-base').value,order=el('records-sort').value;
+   const list=isProduct?filterProducts(stockProducts,{query,base,inn:firm.value,quality:el('product-quality').value,order}):filterFirms(firmRows,query,base,order);
+   const length=isProduct?stockProducts.length:firmRows.length,pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));recordPage=Math.min(Math.max(0,recordPage),pages-1);
    const first=list.length?recordPage*PAGE_SIZE+1:0,last=Math.min(list.length,(recordPage+1)*PAGE_SIZE);
-   el('result-count').textContent=fmt(list.length)+' / '+fmt(firmRows.length)+' korxona';
+   el('result-count').textContent=fmt(list.length)+' / '+fmt(length)+(isProduct?' tovar satri':' korxona');
    el('page-info').textContent=first+'–'+last+' / '+list.length+' · '+(recordPage+1)+' / '+pages+' sahifa';
    el('prev').disabled=recordPage===0;el('next').disabled=recordPage>=pages-1;
-   table(el('records'),[],groupMap,scope,{firms:list,page:recordPage,pageSize:PAGE_SIZE,empty:firmRows.length?'Qidiruv bo‘yicha korxona topilmadi.':'Hali qoldiq yuklanmagan. Yuqoridan 1C bazasini tanlang.'});
+   const empty=length?'Qidiruv bo‘yicha natija topilmadi.':'Hali qoldiq yuklanmagan. Yuqoridan 1C bazasini tanlang.';
+   if(isProduct)productTable(el('records'),list,recordPage,PAGE_SIZE,empty);else table(el('records'),[],groupMap,scope,{firms:list,page:recordPage,pageSize:PAGE_SIZE,empty,onCompany:inn=>setView('products',inn)});
   }
   function renderGroups(){
-   const holder=el('groups');holder.replaceChildren();
+   const holder=el('groups');holder.replaceChildren();holder.hidden=scope!=='all';
    for(const [key,label] of Object.entries(GROUPS)){
     const stats=groupSummary(tabs,state.sources,groupMap,key,dir),btn=document.createElement('button');
     btn.type='button';btn.className='s2910-group';btn.dataset.scope=key;btn.setAttribute('aria-pressed',String(scope===key));
@@ -511,7 +597,7 @@
   }
   function paint(){
    if(!connected())return;
-   loadDirectory();firmRows=companyRows(Object.entries(state.sources).map(([base,s])=>({base,...s})),groupMap,scope);renderDashboard();renderGroups();renderAssignments();fillBases();renderRecords();
+   loadDirectory();const data=Object.entries(state.sources).map(([base,s])=>({base,...s}));firmRows=companyRows(data,groupMap,scope);stockProducts=productRows(data,groupMap,scope);renderDashboard();renderGroups();renderInsights();renderAssignments();fillBases();renderRecords();
    el('undo').disabled=!state.backup||busy;sync();
   }
   const connected=()=>root.isConnected;
@@ -552,8 +638,9 @@
    finally{busy=false;if(connected())sync()}
   }
   const filter=()=>{recordPage=0;renderRecords()};
-  el('records-search').oninput=filter;el('records-base').onchange=filter;el('records-sort').onchange=filter;
-  el('reset-filters').onclick=()=>{el('records-search').value='';el('records-base').value='';el('records-sort').value='amount';filter()};
+  let searchTimer;el('records-search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(connected())filter()},160)};el('records-base').onchange=filter;el('records-sort').onchange=filter;el('product-firm').onchange=filter;el('product-quality').onchange=filter;
+  root.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+  el('reset-filters').onclick=()=>setView(view);
   el('prev').onclick=()=>{recordPage--;renderRecords()};el('next').onclick=()=>{recordPage++;renderRecords()};
   el('company-search').oninput=renderAssignments;
   el('check').onclick=check;
@@ -579,7 +666,7 @@
   root.querySelectorAll('[data-scope]').forEach(btn=>btn.onclick=()=>selectScope(btn.dataset.scope));
   const onAuto=changed=>{if(!connected())return;if(changed&&!busy&&!pending){records().catch(e=>status(e.message));if(!autoBusy&&!tabs.length)check()}else sync()};autoListeners.add(onAuto);
   paint();check();
-  return ()=>{stop();manualBlock=false;autoListeners.delete(onAuto)};
+  return ()=>{stop();clearTimeout(searchTimer);manualBlock=false;autoListeners.delete(onAuto)};
  }
- return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,groupOf,groupMatch,groupBases,groupSummary,exactDisplay,directoryCompanies,companyCatalog,effectiveGroups,companyRows,totals,filterFirms,startAuto,cleanAuto,autoDue,autoTick,AUTO_KEY,AUTO_INTERVAL};
+ return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,groupOf,groupMatch,groupBases,groupSummary,exactDisplay,directoryCompanies,companyCatalog,effectiveGroups,companyRows,productRows,productIssues,filterProducts,totals,filterFirms,startAuto,cleanAuto,autoDue,autoTick,AUTO_KEY,AUTO_INTERVAL};
 });
