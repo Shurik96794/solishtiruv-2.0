@@ -353,7 +353,7 @@
  <div class="s2910-dashboard-main"><div class="s2910-insight"><h4>Qoldiq summasi bo‘yicha yirik korxonalar</h4><div data-id="rank"></div></div><div class="s2910-insight"><h4>Ma’lumotlar sifati</h4><div class="s2910-quality" data-id="quality"></div><p class="muted" style="margin:9px 0 0">Tovarlar ro‘yxatini ko‘rish uchun ko‘rsatkichni bosing.</p></div></div>
  </div>
  <div id="s2910-load-panel" data-id="load-panel" hidden>
- <div class="s2910-section"><div class="s2910-section-head"><div><h4>1C dan qoldiq olish</h4><small class="muted" data-id="base-summary">Bazalar tekshirilmoqda…</small></div><div class="s2910-toolbar"><button class="secondary" type="button" data-id="check">Ulanishni tekshirish</button><button class="primary" type="button" data-id="refresh" disabled>↻ Barchasini yangilash</button></div></div><div class="s2910-section-body"><div class="s2910-info" role="status" data-id="status">Ulanish tekshirilmoqda…</div><div class="s2910-table" data-id="base-status"></div><small class="muted">Avtomatik yangilash: sayt ochiq turganda har 15 daqiqada. Birinchi yuklashni tasdiqlash kerak.</small></div></div>
+ <div class="s2910-section"><div class="s2910-section-head"><div><h4>1C dan qoldiq olish</h4><small class="muted" data-id="base-summary">Bazalar tekshirilmoqda…</small></div><div class="s2910-toolbar"><button class="secondary" type="button" data-id="server-settings">Serverga kirish sozlamalari</button><button class="secondary" type="button" data-id="check">Ulanishni tekshirish</button><button class="primary" type="button" data-id="refresh" disabled>↻ Barchasini yangilash</button></div></div><div class="s2910-section-body"><div class="s2910-info" role="status" data-id="status">Ulanish tekshirilmoqda…</div><div class="s2910-table" data-id="base-status"></div><small class="muted">Avtomatik yangilash: sayt ochiq turganda har 15 daqiqada. Birinchi yuklashni tasdiqlash kerak.</small></div></div>
  <div class="s2910-section" data-id="preview" hidden><div class="s2910-section-head"><h4>Yuklashdan oldingi nazorat</h4></div><div class="s2910-section-body"><div class="s2910-info" data-id="preview-warning" hidden></div><div class="s2910-table" data-id="newrows"></div><label data-id="auto-offer" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input data-id="auto-on-confirm" type="checkbox" checked> Tasdiqlagandan keyin har 15 daqiqada avtomatik yangilash</label><div class="s2910-actions"><button class="primary" data-id="confirm" type="button">Tasdiqlash va yuklash</button><button class="secondary" data-id="cancel" type="button">Bekor qilish</button></div></div></div>
  </div>
  <dialog class="s2910-settings-dialog" data-id="settings" aria-labelledby="s2910-settings-title"><div class="s2910-section-head" style="padding:0 0 12px"><h4 id="s2910-settings-title">1C integratsiya sozlamalari</h4><button class="secondary" data-id="settings-close" type="button" aria-label="Sozlamalarni yopish">Yopish ×</button></div>
@@ -362,7 +362,7 @@
  // Connector protocol v1 is independent of the site release number.
  // Keep these wire names and payloads compatible with Chrome 3.3.1.
  function tabRequest(op,args={},timeout=105000){
-  if(!['list','capture'].includes(op)||(op==='capture'&&!baseRE.test(args.base||'')))return Promise.reject(Error('Connector amali noto‘g‘ri'));
+  if(!['list','capture','openSettings'].includes(op)||(op==='capture'&&!baseRE.test(args.base||'')))return Promise.reject(Error('Connector amali noto‘g‘ri'));
   const id=crypto.randomUUID(),request={channel:'stock2910:request',id,op};
   if(op==='capture')request.base=args.base;
   return new Promise((resolve,reject)=>{
@@ -692,6 +692,7 @@
   el('settings-open').onclick=()=>{el('assignment-status').textContent='';renderAssignments();el('settings').showModal();sync()};
   el('settings-close').onclick=closeSettings;
   el('company-search').oninput=renderAssignments;
+  el('server-settings').onclick=async()=>{try{await tabRequest('openSettings',{},2500);status('Kengaytma sozlamalari ochildi. Login va parolni o‘sha yerda kiriting.')}catch(e){status('Sozlamalar ochilmadi. Chrome’dagi Solishtiruv 2910 kengaytmasini oching yoki 3.4.1 versiyasini o‘rnating.')}};
   el('check').onclick=check;
   el('refresh').onclick=()=>{stop();capture()};
   el('confirm').onclick=async()=>{
