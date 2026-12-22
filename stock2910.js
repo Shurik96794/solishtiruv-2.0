@@ -5,7 +5,7 @@
  else root.Stock2910=api;
 })(typeof globalThis==='undefined'?window:globalThis,function(){
  'use strict';
- const KEY='stock2910:state:v1', MAX_ROWS=100000, MAX_EXPANDED=250000;
+ const KEY='stock2910:state:v1', MAX_ROWS=100000, MAX_BATCH_ROWS=250000, MAX_EXPANDED=250000;
  const GROUP_KEY='stock2910:companyActivities:v2';
  const GROUPS=Object.freeze({artel:'Artel',main:'Asosiy faoliyat',logistics:'Logistika faoliyati'});
  const ownGroup=k=>Object.prototype.hasOwnProperty.call(GROUPS,k);
@@ -163,29 +163,35 @@
    const b=g.barcodes.size===1?[...g.barcodes][0]:'';
    if(!b||!g.mxik)missing++;
    expanded+=Number.isSafeInteger(qty)&&qty>1?qty:1;
-   fail(expanded<=MAX_EXPANDED,'Qoldiq juda katta: bir bazani alohida tekshiring');
+   // Quantity is an accounting value, not a storage-row count. Preserve it as one SKU row.
    rows.push([g.company,g.inn,g.item,g.mxik,b,'','',qty,amount/qty,amount]);
   }
   fail(rows.length>0,'Bo‘sh qoldiq avtomatik almashtirilmaydi');
   return {base,at:d.at,ms:when.ms,date:when.label,receivedAt,orgs,rows,expanded,missing,qty:asNumber(allQty,6),amount:asNumber(allAmount,2)};
  }
  const rowInn=r=>String(r[1]??'').trim();
- const split=rows=>rows.flatMap(r=>{
+ const split=rows=>{
+  let projected=0;
+  for(const r of rows){const n=r[7];projected+=Number.isSafeInteger(n)&&n>1&&!String(r[5]||'').trim()&&!String(r[6]||'').trim()?n:1;
+   fail(projected<=MAX_EXPANDED,'Donalab ajratish hajmi juda katta');
+  }
+  return rows.flatMap(r=>{
   const n=r[7],total=r[9];
   if(!Number.isSafeInteger(n)||n<=1||String(r[5]||'').trim()||String(r[6]||'').trim())return [r];
   fail(n<=MAX_EXPANDED,'Mahalliy qoldiq hajmi mos emas');
   return Array.from({length:n},(_,i)=>{const c=r.slice();c[7]=1;c[9]=i===n-1?total-total/n*(n-1):total/n;return c});
  });
+ };
  const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  function sameRows(old,signature){try{const prev=JSON.parse(signature);return eq(old,prev)||eq(old,split(prev))}catch{return false}}
  function plan(all,state,batch,auto=false){
   fail(Array.isArray(all)&&all.every(r=>Array.isArray(r)&&r.length>=10),'Saytdagi qoldiq formati o‘zgargan');
   fail(Array.isArray(batch)&&batch.length>0,'Yangilanadigan baza yo‘q');
   const sources={...(state?.sources||{})},previous={...sources},bases=new Set(),inns=new Map(),names=new Map();
-  let expansion=0;
+  let incomingRows=0;
   for(const x of batch){
    fail(!bases.has(x.base),'Baza takrorlangan');bases.add(x.base);
-   expansion+=x.expanded;fail(expansion<=MAX_EXPANDED,'Bir yangilashda qoldiq hajmi juda katta; bazalarni alohida tanlang');
+   incomingRows+=x.rows.length;fail(incomingRows<=MAX_BATCH_ROWS,'Bir yangilashda mahsulot satrlari juda ko‘p; bazalarni alohida yuklang');
    const p=sources[x.base], own=new Set(x.orgs.map(o=>o.inn));
    for(const o of x.orgs){
     fail(!inns.has(o.inn),'Bitta STIR ikki bazada bor: '+o.inn);
