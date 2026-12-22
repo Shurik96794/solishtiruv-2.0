@@ -76,7 +76,7 @@
  const fail=(v,m)=>{if(!v)throw Error(m)};
  const norm=v=>String(v??'').trim().toLowerCase().replace(/\s+/g,' ');
  const guid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
- const baseRE=/^(?:baza|ishonch)\d{1,4}$/;
+ const baseRE=/^(?:(?:baza|ishonch)\d{1,4}|tas)$/;
  const validInn=v=>typeof v==='string'&&/^\d{9}$/.test(v);
  const fixed=(n,p)=>{fail(typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<9e12,'Miqdor yoki summa xato');const s=n.toFixed(p);fail(Number(s)===n,'Kasr aniqligi mos emas');return BigInt(s.replace('.',''))};
  const asNumber=(n,p)=>{const v=Number(n)/10**p;fail(fixed(v,p)===n,'Son aniqligi yo‘qolishi mumkin');return v};
