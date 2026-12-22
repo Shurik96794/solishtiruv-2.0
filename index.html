@@ -336,10 +336,7 @@ function openStockSection(id){if(![1,2,6].includes(id))return;stockExpanded=true
 function stockSidebar(){
  const current=STOCK_SECTIONS.has(active);
  const btn=(label,icon,handler,selected=false,group=false)=>'<button type="button" class="'+(selected?'active ':'')+(group?'stock-menu-group':'')+'"'+(selected?' aria-current="page"':'')+' onclick="'+handler+'">'+appNavIcon(icon)+'<span>'+label+'</span></button>';
- const branches=[['all','Barcha korxonalar','chart'],['furniture','Mebel','sofa'],['phone','Smartfon','phone'],['main','Asosiy faoliyat','activity'],['gold','Tillo','gem']];
- if((active===22&&ishonchStockScope==='')||active===22&&ishonchStockScope==='unassigned')branches.push(['','Biriktirilmagan','building']);
- const scopes=branches.map(([scope,label,icon])=>btn(label,icon,"openIshonchStock('"+scope+"')",active===22&&ishonchStockScope===scope)).join('');
- const children=stockExpanded?'<div class="stock-menu-children" id="stock-menu-children">'+btn('1C qoldig‘i','book','openStockSection(1)',active===1)+btn('UPR qoldig‘i','warehouse','openStockSection(2)',active===2)+btn('Qoldiqlarni solishtirish','compare','openStockSection(6)',active===6)+btn('1C integratsiya','integration',"openIshonchStock('all')",false,true)+'<div class="stock-menu-scope">'+scopes+'</div>'+'</div>':'<div id="stock-menu-children" hidden></div>';
+ const children=stockExpanded?'<div class="stock-menu-children" id="stock-menu-children">'+btn('1C qoldig‘i','book','openStockSection(1)',active===1)+btn('UPR qoldig‘i','warehouse','openStockSection(2)',active===2)+btn('Qoldiqlarni solishtirish','compare','openStockSection(6)',active===6)+btn('1C integratsiya','integration',"openIshonchStock('all')",active===22)+'</div>':'<div id="stock-menu-children" hidden></div>';
  return '<div class="stock-menu"><button type="button" class="'+(current?'active':'')+'" onclick="toggleStockMenu()" aria-expanded="'+stockExpanded+'" aria-controls="stock-menu-children" style="display:flex;justify-content:space-between;align-items:center;width:100%"><span class="app-nav-label">'+appNavIcon('box')+'Tovar qoldiqlari</span><span>'+(stockExpanded?'▾':'▸')+'</span></button>'+children+'</div>';
 }
 function openReceiptCategory(k){receiptExpanded=true;if(k==='base'||k==='logistics')receiptBaseExpanded=true;receiptCategory=k;active=k==='gold'?18:k==='overview'?19:5;render()}
