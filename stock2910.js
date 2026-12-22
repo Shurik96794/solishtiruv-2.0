@@ -6,6 +6,30 @@
 })(typeof globalThis==='undefined'?window:globalThis,function(){
  'use strict';
  const KEY='stock2910:state:v1', MAX_ROWS=100000, MAX_EXPANDED=250000;
+ const GROUP_KEY='stock2910:activities:v1';
+ const GROUPS=Object.freeze({artel:'Artel',main:'Asosiy faoliyat',logistics:'Logistika faoliyati'});
+ const ownGroup=k=>Object.prototype.hasOwnProperty.call(GROUPS,k);
+ const groupLabel=k=>k==='all'?'Barcha bazalar':ownGroup(k)?GROUPS[k]:'Biriktirilmagan';
+ function cleanGroups(value){
+  const map=Object.create(null);
+  if(value&&typeof value==='object'&&!Array.isArray(value))for(const [base,group] of Object.entries(value))if(baseRE.test(base)&&ownGroup(group))map[base]=group;
+  return map;
+ }
+ function groupOf(map,base){return ownGroup(map?.[base])?map[base]:''}
+ function groupMatch(map,base,scope){return scope==='all'||groupOf(map,base)===scope}
+ function groupBases(tabs,map,scope){return tabs.filter(t=>groupMatch(map,t.base,scope))}
+ function groupSummary(tabs,sources,map,scope){
+  const bases=[...new Set([...tabs.map(t=>t.base),...Object.keys(sources)])].filter(b=>groupMatch(map,b,scope));
+  let qty=0n,amount=0n,loaded=0,orgs=0;
+  for(const b of bases){const x=sources[b];if(!x)continue;qty+=fixed(x.qty,6);amount+=fixed(x.amount,2);loaded++;orgs+=x.orgs.length}
+  const configured=tabs.filter(t=>bases.includes(t.base)).length;
+  return {bases:bases.length,configured,loaded,orgs,qty,amount};
+ }
+ function exactDisplay(n,p){
+  const sign=n<0n?'−':'',v=n<0n?-n:n,scale=10n**BigInt(p);
+  const rest=String(v%scale).padStart(p,'0').replace(/0+$/,'');
+  return sign+(v/scale).toLocaleString('ru-RU')+(rest?','+rest:'');
+ }
  const fail=(v,m)=>{if(!v)throw Error(m)};
  const norm=v=>String(v??'').trim().toLowerCase().replace(/\s+/g,' ');
  const guid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -150,9 +174,34 @@
    }catch(e){err=e;tx.abort()}};
   }));
  }
- const page=()=>`<section class="panel" id="stock2910" style="max-width:1150px">
- <style>#stock2910 h3{margin:0 0 4px;font-size:22px}#stock2910 .s2910-head,#stock2910 .s2910-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}#stock2910 .s2910-actions{justify-content:flex-start;margin:15px 0}#stock2910 select{max-width:100%;min-width:220px}#stock2910 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#stock2910 td,#stock2910 th{padding:11px 8px;text-align:left;border-bottom:1px solid var(--app-border)}#stock2910 td.num,#stock2910 th.num{text-align:right;white-space:nowrap}#stock2910 .s2910-info{margin:16px 0;padding:14px;border:1px solid var(--app-border);border-radius:10px}#stock2910 .s2910-table{overflow-x:auto}#stock2910 [hidden]{display:none!important}#stock2910 .muted{font-size:13px}</style>
- <div class="s2910-head"><div><h3>1C qoldiqlarini yangilash</h3><small class="muted">2910 · Joriy qoldiq</small></div><button class="secondary" type="button" data-id="check">Ulanishni tekshirish</button></div>
+ const page=()=>`<section class="panel" id="stock2910">
+ <style>
+ #stock2910 h3{margin:0 0 4px;font-size:20px}
+ #stock2910 .s2910-head,#stock2910 .s2910-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+ #stock2910 .s2910-actions{justify-content:flex-start;margin:15px 0}
+ #stock2910 .s2910-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 8px}
+ #stock2910 .s2910-group{display:block;width:100%;text-align:left;border:1px solid var(--app-border);border-radius:12px;background:var(--app-bg);color:var(--app-text);padding:14px;box-shadow:none;min-width:0}
+ #stock2910 .s2910-group[aria-pressed="true"]{border-color:var(--app-accent);background:var(--app-soft);outline:1px solid var(--app-accent)}
+ #stock2910 .s2910-group strong{display:block;font-size:19px;margin:14px 0 3px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ #stock2910 .s2910-group .s2910-amount{display:block;font-size:12px;overflow-wrap:anywhere;line-height:1.5}
+ #stock2910 .s2910-group small{display:block;margin-top:4px;line-height:1.4}
+ #stock2910 .s2910-scope{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+ #stock2910 .s2910-scope button[aria-pressed="true"]{border-color:var(--app-accent);color:var(--app-accent);background:var(--app-soft)}
+ #stock2910 select{max-width:100%;min-width:180px}
+ #stock2910 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+ #stock2910 td,#stock2910 th{padding:11px 8px;text-align:left;border-bottom:1px solid var(--app-border)}
+ #stock2910 td.num,#stock2910 th.num{text-align:right;white-space:nowrap}
+ #stock2910 .s2910-info{margin:12px 0;padding:14px;border:1px solid var(--app-border);border-radius:10px}
+ #stock2910 .s2910-table{overflow-x:auto}
+ #stock2910 .s2910-settings{border:1px solid var(--app-border);border-radius:9px;padding:12px;margin:14px 0}
+ #stock2910 .s2910-settings summary{cursor:pointer;font-weight:600}
+ #stock2910 [hidden]{display:none!important}#stock2910 .muted{font-size:13px}
+ @media(max-width:700px){#stock2910 .s2910-groups{grid-template-columns:1fr}#stock2910 select{min-width:0}}
+ </style>
+ <div class="s2910-head"><div><h3>2910 · Joriy qoldiq</h3><small class="muted" data-id="scope-label">Barcha bazalar</small></div><button class="secondary" type="button" data-id="check">Ulanishni tekshirish</button></div>
+ <div class="s2910-groups" data-id="groups" aria-label="Faoliyat kesimlari"></div>
+ <div class="s2910-scope"><button class="secondary" type="button" data-scope="all">Barcha bazalar</button><button class="secondary" type="button" data-scope="">Biriktirilmagan <span data-id="unassigned-count"></span></button></div>
+ <details class="s2910-settings" data-id="settings"><summary>Bazalarni faoliyatga biriktirish</summary><p class="muted">Chrome kengaytmasida sozlangan bazani tegishli faoliyatga biriktiring. O‘zgartirish qoldiqlarni o‘chirmaydi.</p><div class="s2910-table" data-id="assignments"></div></details>
  <div class="s2910-actions"><label for="s2910-base">Baza:</label><select id="s2910-base" data-id="base"><option value="">Barcha sozlangan bazalar</option></select><button class="primary" type="button" data-id="refresh" disabled>↻ Qoldiqni yangilash</button><button class="secondary" type="button" data-id="auto" disabled>Avto yoqish</button></div>
  <div class="s2910-info" role="status" data-id="status">Ulanish tekshirilmoqda…</div>
  <div data-id="preview" hidden><h4>Yuklashdan oldingi nazorat</h4><div class="s2910-table" data-id="newrows"></div><div class="s2910-actions"><button class="primary" data-id="confirm" type="button">Tasdiqlash va yuklash</button><button class="secondary" data-id="cancel" type="button">Bekor qilish</button></div></div>
@@ -169,44 +218,108 @@
    window.addEventListener('message',listener);window.postMessage({channel:'stock2910:request',id,op,...args},location.origin);
   });
  }
- function table(container,data,preview=false){
+ function table(container,data,preview=false,map={}){
   container.replaceChildren();
   if(!data.length){const p=document.createElement('p');p.textContent='Hali qoldiq yuklanmagan.';container.append(p);return}
   const t=document.createElement('table'),head=t.createTHead().insertRow();
-  ['Baza','Korxona / STIR','Eksport vaqti','SKU','Miqdor','Summa, so‘m'].forEach((v,i)=>{const c=document.createElement('th');c.textContent=v;if(i>=3)c.className='num';head.append(c)});
+  ['Baza','Faoliyat','Korxona / STIR','Eksport vaqti','SKU','Miqdor','Summa, so‘m'].forEach((v,i)=>{const c=document.createElement('th');c.textContent=v;if(i>=4)c.className='num';head.append(c)});
   const body=t.createTBody();
   for(const x of data){
-   const row=body.insertRow(),values=[x.base,x.orgs.map(o=>o.company+' · '+o.inn).join(' / '),moment(x.at,!!x.receivedAt).label+(x.receivedAt?' / olindi: '+new Date(x.receivedAt).toLocaleTimeString('uz-UZ',{timeZone:'Asia/Tashkent',hour:'2-digit',minute:'2-digit',second:'2-digit'}):''),x.count??x.rows.length,fmt(x.qty),fmt(x.amount)];
-   values.forEach((v,i)=>{const cell=row.insertCell();cell.textContent=v;if(i>=3)cell.className='num'});
+   const row=body.insertRow(),values=[x.base,groupLabel(groupOf(map,x.base)),x.orgs.map(o=>o.company+' · '+o.inn).join(' / '),moment(x.at,!!x.receivedAt).label+(x.receivedAt?' / olindi: '+new Date(x.receivedAt).toLocaleTimeString('uz-UZ',{timeZone:'Asia/Tashkent',hour:'2-digit',minute:'2-digit',second:'2-digit'}):''),x.count??x.rows.length,fmt(x.qty),fmt(x.amount)];
+   values.forEach((v,i)=>{const cell=row.insertCell();cell.textContent=v;if(i>=4)cell.className='num'});
   }
   container.append(t);
  }
- function bind(root,dbOpen,openPage){
+ function bind(root,dbOpen,openPage,initialScope='all',onScopeChange){
   const el=id=>root.querySelector('[data-id="'+id+'"]'),status=s=>{el('status').textContent=s};
   let tabs=[],pending=null,busy=false,autoBases=[],timer=null,fromWeb=false,epoch=0;
+  let scope=initialScope==='all'||initialScope===''||ownGroup(initialScope)?initialScope:'all', state={sources:{}}, groupMap=Object.create(null);
+  try{groupMap=cleanGroups(JSON.parse(localStorage.getItem(GROUP_KEY)||'{}'))}catch{}
+  const scoped=()=>groupBases(tabs,groupMap,scope);
+  function selectScope(next){
+   if(busy||next===scope)return;
+   if(onScopeChange){onScopeChange(next);return}
+   stop(true);scope=next;pending=null;el('preview').hidden=true;paint();status(groupLabel(scope)+' — bazani tanlang.');
+  }
+  function renderGroups(){
+   const holder=el('groups');holder.replaceChildren();
+   for(const [key,label] of Object.entries(GROUPS)){
+    const stats=groupSummary(tabs,state.sources,groupMap,key),btn=document.createElement('button');
+    btn.type='button';btn.className='s2910-group';btn.dataset.scope=key;btn.setAttribute('aria-pressed',String(scope===key));
+    const caption=document.createElement('b');caption.textContent=label;
+    const number=document.createElement('strong');number.textContent=stats.loaded?exactDisplay(stats.qty,6)+' dona':'—';
+    const amount=document.createElement('span');amount.className='s2910-amount';amount.textContent=stats.loaded?exactDisplay(stats.amount,2)+' so‘m':'Qoldiq yuklanmagan';
+    const meta=document.createElement('small');meta.className='muted';meta.textContent=stats.bases+' baza · '+stats.loaded+' yuklangan · '+stats.configured+' sozlangan';
+    btn.append(caption,number,amount,meta);btn.onclick=()=>selectScope(key);holder.append(btn);
+   }
+   el('unassigned-count').textContent='('+groupSummary(tabs,state.sources,groupMap,'').bases+')';
+   el('scope-label').textContent=groupLabel(scope);
+   root.querySelectorAll('[data-scope]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.scope===scope)));
+  }
+  function renderAssignments(){
+   const holder=el('assignments');holder.replaceChildren();
+   const bases=[...new Set([...tabs.map(t=>t.base),...Object.keys(state.sources)])].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+   if(!bases.length){const p=document.createElement('p');p.textContent='Chrome kengaytmasiga bazalarni qo‘shing va ulanishni tekshiring.';holder.append(p);return}
+   const t=document.createElement('table'),h=t.createTHead().insertRow();
+   for(const v of ['Baza','Korxona / STIR','Faoliyat','Holati']){const th=document.createElement('th');th.textContent=v;h.append(th)}
+   const body=t.createTBody();
+   for(const base of bases){
+    const row=body.insertRow(),src=state.sources[base],online=tabs.some(t=>t.base===base&&!t.duplicate);
+    row.insertCell().textContent=base;
+    row.insertCell().textContent=src?src.orgs.map(o=>o.company+' · '+o.inn).join(' / '):'—';
+    const select=document.createElement('select');select.setAttribute('aria-label',base+' faoliyati');
+    for(const [key,label] of [['','Biriktirilmagan'],...Object.entries(GROUPS)])select.add(new Option(label,key));
+    select.value=groupOf(groupMap,base);
+    select.onchange=()=>{
+     if(busy){select.value=groupOf(groupMap,base);return}
+     const next=cleanGroups(groupMap),key=select.value;if(ownGroup(key))next[base]=key;else delete next[base];
+     try{localStorage.setItem(GROUP_KEY,JSON.stringify(next))}catch(e){select.value=groupOf(groupMap,base);status('Faoliyat saqlanmadi: '+e.message);return}
+     stop(true);groupMap=next;pending=null;el('preview').hidden=true;paint();
+     status(base+' → '+groupLabel(key)+'. Qoldiq o‘zgarmadi.');
+    };
+    row.insertCell().append(select);
+    row.insertCell().textContent=online?(src?'Sozlangan · yuklangan':'Sozlangan'):(src?'Saqlangan qoldiq':'Sozlanmagan');
+   }
+   holder.append(t);
+  }
+  function fillBases(){
+   const old=el('base').value,list=scoped();
+   el('base').replaceChildren(new Option(scope==='all'?'Barcha sozlangan bazalar':'Ushbu faoliyatdagi barcha bazalar',''));
+   for(const b of list){const o=new Option(b.base+(b.duplicate?' (ikkita oyna)':''),b.base);o.disabled=!!b.duplicate;el('base').add(o)}
+   if(list.some(b=>b.base===old&&!b.duplicate))el('base').value=old;
+  }
+  function paint(){
+   if(!connected())return;
+   renderGroups();renderAssignments();fillBases();
+   table(el('records'),Object.entries(state.sources).filter(([base])=>groupMatch(groupMap,base,scope)).map(([base,s])=>({base,...s})),false,groupMap);
+   el('undo').disabled=!state.backup||busy;sync();
+  }
   const connected=()=>root.isConnected;
   function stop(clear=false){epoch++;clearInterval(timer);timer=null;if(clear){autoBases=[];el('auto').disabled=true}el('auto').textContent='Avto yoqish'}
-  function sync(){el('refresh').disabled=busy||!tabs.some(t=>!t.duplicate);el('check').disabled=busy;el('base').disabled=busy;el('filebtn').disabled=busy;el('confirm').disabled=busy}
-  async function records(){const state=await readState(dbOpen);if(!connected())return;table(el('records'),Object.entries(state.sources).map(([base,s])=>({base,...s})));el('undo').disabled=!state.backup||busy}
+  function sync(){el('refresh').disabled=busy||!scoped().some(t=>!t.duplicate);el('check').disabled=busy;el('base').disabled=busy;el('filebtn').disabled=busy;el('confirm').disabled=busy;root.querySelectorAll('[data-scope], [data-id=assignments] select').forEach(x=>x.disabled=busy);el('undo').disabled=busy||!state.backup}
+  async function records(){state=await readState(dbOpen);paint()}
   async function list(){
-   const old=el('base').value;
-   tabs=await tabRequest('list',{},2000);fail(Array.isArray(tabs),'Kengaytma javobi mos emas');
-   el('base').replaceChildren(new Option('Barcha sozlangan bazalar',''));
-   for(const b of tabs){const o=new Option(b.base+(b.duplicate?' (ikkita oyna)':''),b.base);o.disabled=!!b.duplicate;el('base').add(o)}
-   if(tabs.some(b=>b.base===old&&!b.duplicate))el('base').value=old;
-   sync();
+   const result=await tabRequest('list',{},2000);fail(Array.isArray(result),'Kengaytma javobi mos emas');
+   tabs=result.filter(t=>t&&typeof t.base==='string'&&baseRE.test(t.base));
+   paint();
   }
   async function check(){
-   try{await list();status(tabs.some(t=>t.mode==='api')?tabs.length+' ta API bazasi sozlangan. Qoldiqni yangilash tugmasini bosing.':(tabs.length?tabs.length+' ta 1C baza oynasi topildi. 3.0 API kengaytmasi orqali hisobot ochmasdan ishlashingiz mumkin.':'Solishtiruv 2910 API kengaytmasini sozlang.'))}
-   catch(e){tabs=[];sync();status(e.message+'. JSON zaxira importi mavjud.')}
-   await records().catch(e=>status(e.message));
+   if(busy||!connected())return;
+   busy=true;sync();
+   try{
+    await list();
+    const visible=scoped();
+    status(visible.length?groupLabel(scope)+': '+visible.length+' ta baza sozlangan. Qoldiqni yangilash tugmasini bosing.':(tabs.length?'Bu faoliyatga hali baza biriktirilmagan. Bazalarni faoliyatga biriktirish bo‘limini oching.':'Chrome kengaytmasiga bazalarni qo‘shing.'));
+   }
+   catch(e){tabs=[];paint();status(e.message+'. JSON zaxira importi mavjud.')}
+   finally{busy=false;await records().catch(e=>status(e.message));if(connected())sync()}
   }
   async function capture(isAuto=false){
    if(busy||!connected())return;
    busy=true;sync();pending=null;el('preview').hidden=true;const run=epoch;
    try{
-    const ids=isAuto?autoBases.slice():(el('base').value?[el('base').value]:tabs.map(t=>t.base));
-    fail(ids.length,'1C bazasi tanlanmagan');fail(!tabs.some(t=>ids.includes(t.base)&&t.duplicate),'Bir baza ikki tabda ochilgan');
+    const ids=isAuto?autoBases.slice():(el('base').value?[el('base').value]:scoped().map(t=>t.base));
+    fail(ids.length,'1C bazasi tanlanmagan');fail(ids.every(base=>groupMatch(groupMap,base,scope)),'Tanlangan baza ushbu faoliyatga tegishli emas');fail(!tabs.some(t=>ids.includes(t.base)&&t.duplicate),'Bir baza ikki tabda ochilgan');
     const batch=[];
     for(let i=0;i<ids.length;i++){
      fail(connected()&&epoch===run,'Yangilash to‘xtatildi');status('1C qoldig‘i olinmoqda: '+ids[i]+' ('+(i+1)+'/'+ids.length+')');
@@ -215,7 +328,7 @@
     }
     fail(connected()&&epoch===run,'Yangilash to‘xtatildi');
     if(isAuto){await apply(dbOpen,batch,true);status('Avtomatik yangilandi: '+ids.join(', '));await records()}
-    else{pending=batch;fromWeb=true;table(el('newrows'),pending,true);el('preview').hidden=false;status('Nazorat jami mos. 2910 ОСВ bilan tekshirib, yuklashni tasdiqlang.')}
+    else{pending=batch;fromWeb=true;table(el('newrows'),pending,true,groupMap);el('preview').hidden=false;status('Nazorat jami mos. 2910 ОСВ bilan tekshirib, yuklashni tasdiqlang.')}
    }catch(e){stop();if(connected())status('Yuklanmadi: '+e.message)}
    finally{busy=false;if(connected())sync()}
   }
@@ -239,14 +352,15 @@
    if(busy)return;busy=true;sync();pending=null;el('preview').hidden=true;
    try{
     const files=[...el('file').files];fail(files.length>0,'Fayl tanlanmagan');const batch=[];
-    for(const f of files){fail(f.size<32000000,'Fayl juda katta');const raw=await f.text(),d=JSON.parse(raw.replace(/^\uFEFF/,''));const base=d.base||String(prompt('Eski V6.1 fayli qaysi 1C bazasidan olingan? Baza nomi (masalan, baza13):')||'').trim().toLowerCase();batch.push(parse(raw,base,false))}
-    pending=batch;fromWeb=false;table(el('newrows'),pending,true);el('preview').hidden=false;status('Fayl sanasi, bazasi va nazorat jamini tekshiring. Eski qoldiq joriy qoldiq emas.');
+    for(const f of files){fail(f.size<32000000,'Fayl juda katta');const raw=await f.text(),d=JSON.parse(raw.replace(/^\uFEFF/,''));const base=d.base||String(prompt('Eski V6.1 fayli qaysi 1C bazasidan olingan? Baza nomi (masalan, baza13):')||'').trim().toLowerCase();fail(groupMatch(groupMap,base,scope),'Fayldagi baza ushbu faoliyatga biriktirilmagan. Barcha bazalar bo‘limida yuklang.');batch.push(parse(raw,base,false))}
+    pending=batch;fromWeb=false;table(el('newrows'),pending,true,groupMap);el('preview').hidden=false;status('Fayl sanasi, bazasi va nazorat jamini tekshiring. Eski qoldiq joriy qoldiq emas.');
    }catch(e){status('Fayl yuklanmadi: '+e.message)}finally{busy=false;sync()}
   };
   el('undo').onclick=async()=>{if(busy||!confirm('Oxirgi yuklashdan avvalgi qoldiqni tiklaysizmi?'))return;stop(true);busy=true;sync();try{await apply(dbOpen,null,false,true);status('Avvalgi qoldiq tiklandi');await records()}catch(e){status(e.message)}finally{busy=false;sync();await records().catch(()=>{})}};
   el('open').onclick=()=>{stop(true);openPage()};
-  check();
+  root.querySelectorAll('[data-scope]').forEach(btn=>btn.onclick=()=>selectScope(btn.dataset.scope));
+  paint();check();
   return ()=>stop(true);
  }
- return {parse,plan,rollback,apply,page,bind,KEY,split};
+ return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,groupOf,groupMatch,groupBases,groupSummary,exactDisplay};
 });
