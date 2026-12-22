@@ -246,10 +246,11 @@
  <div class="s2910-head"><div><h3>2910 · Joriy qoldiq</h3><small class="muted" data-id="scope-label">Barcha korxonalar</small></div><button class="secondary" type="button" data-id="check">Ulanishni tekshirish</button></div>
  <div class="s2910-groups" data-id="groups" aria-label="Faoliyat kesimlari"></div>
  <div class="s2910-scope"><button class="secondary" type="button" data-scope="all">Barcha korxonalar</button><button class="secondary" type="button" data-scope="">Biriktirilmagan <span data-id="unassigned-count"></span></button></div>
+ <h4>Bazalar va avtomatik yangilanish</h4><div class="s2910-table" data-id="base-status"></div><p class="muted">Avtomatik yangilanish har 15 daqiqada, Solishtiruv ochiq turganda ishlaydi; qo‘lda qoldiq tahrirlanadigan bo‘limda vaqtincha pauza qilinadi. Birinchi yuklash tasdiqlanishi kerak.</p>
  <details class="s2910-settings" data-id="settings"><summary>Korxonalarni faoliyatga biriktirish</summary><p class="muted">Firma STIRi bo‘yicha biriktiriladi. Do‘kon rekvizitlaridagi aniq faoliyat avtomatik qo‘llanadi. Qo‘lda tanlov ustun turadi.</p><input data-id="company-search" type="search" placeholder="Korxona nomi yoki STIR" aria-label="Korxonani qidirish"><div class="s2910-table" data-id="assignments"></div></details>
- <div class="s2910-actions"><label for="s2910-base">Baza:</label><select id="s2910-base" data-id="base"><option value="">Barcha sozlangan bazalar</option></select><button class="primary" type="button" data-id="refresh" disabled>↻ Qoldiqni yangilash</button><button class="secondary" type="button" data-id="auto" disabled>Avto yoqish</button></div>
+ <div class="s2910-actions"><label for="s2910-base">Baza:</label><select id="s2910-base" data-id="base"><option value="">Barcha sozlangan bazalar</option></select><button class="primary" type="button" data-id="refresh" disabled>↻ Qoldiqni yangilash</button></div>
  <div class="s2910-info" role="status" data-id="status">Ulanish tekshirilmoqda…</div>
- <div data-id="preview" hidden><h4>Yuklashdan oldingi nazorat</h4><div class="s2910-table" data-id="newrows"></div><div class="s2910-actions"><button class="primary" data-id="confirm" type="button">Tasdiqlash va yuklash</button><button class="secondary" data-id="cancel" type="button">Bekor qilish</button></div></div>
+ <div data-id="preview" hidden><h4>Yuklashdan oldingi nazorat</h4><div class="s2910-table" data-id="newrows"></div><label data-id="auto-offer" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input data-id="auto-on-confirm" type="checkbox" checked> Tasdiqlagandan keyin har 15 daqiqada avtomatik yangilash</label><div class="s2910-actions"><button class="primary" data-id="confirm" type="button">Tasdiqlash va yuklash</button><button class="secondary" data-id="cancel" type="button">Bekor qilish</button></div></div>
  <h4>Korxonalar kesimida oxirgi qoldiq</h4><div class="s2910-table" data-id="records"></div>
  <div class="s2910-actions"><button class="secondary" data-id="open" type="button">1C qoldig‘ini ochish</button><button class="secondary" data-id="filebtn" type="button">JSON zaxira orqali yuklash</button><input data-id="file" type="file" accept=".json" multiple hidden><button class="secondary" data-id="undo" type="button" disabled>Oxirgi yuklashni tiklash</button></div>
  <p class="muted">Tanlangan bazadagi barcha korxonalar birga yangilanadi; faoliyat kesimi faqat ko‘rinishni ajratadi. Shtrix-kodlar va seriyalar ham yangi eksportga mos yangilanadi. Markirovka olinmaydi. Ma’lumot joriy Chrome profilida saqlanadi.</p></section>`;
@@ -262,6 +263,71 @@
    function cleanup(){clearTimeout(timer);window.removeEventListener('message',listener)}
    window.addEventListener('message',listener);window.postMessage({channel:'stock2910:request',id,op,...args},location.origin);
   });
+ }
+ const AUTO_KEY='stock2910:auto:v2', AUTO_INTERVAL=900000;
+ const baseLabel=base=>base==='baza54'?'Artel · baza54':base;
+ function cleanAuto(value){
+  const m=Object.create(null);
+  if(value&&typeof value==='object')for(const [base,v] of Object.entries(value)){
+   if(baseRE.test(base)&&v&&v.enabled===true)m[base]={enabled:true,next:Number.isFinite(v.next)?Math.max(0,v.next):0,message:typeof v.message==='string'?v.message.slice(0,240):''};
+  }
+  return m;
+ }
+ function readAuto(){try{return cleanAuto(JSON.parse(localStorage.getItem(AUTO_KEY)||'{}'))}catch{return Object.create(null)}}
+ function saveAuto(map){localStorage.setItem(AUTO_KEY,JSON.stringify(cleanAuto(map)))}
+ function setAuto(base,enabled,next=Date.now()+AUTO_INTERVAL,message=''){
+  const m=readAuto();if(enabled)m[base]={enabled:true,next,message};else delete m[base];saveAuto(m);notifyAuto();
+ }
+ function autoDue(map,now){return Object.keys(map).filter(b=>map[b].enabled&&map[b].next<=now)}
+ let autoBusy=false,manualBlock=false,autoStarted=false,autoCurrent='',autoListeners=new Set();
+ function notifyAuto(changed=false){for(const fn of autoListeners)try{fn(changed)}catch{}}
+ async function withAutoLock(fn){
+  if(typeof navigator!=='undefined'&&navigator.locks)return navigator.locks.request('solishtiruv-stock2910-refresh',{ifAvailable:true},lock=>lock?fn():undefined);
+  return fn();
+ }
+ async function autoTick(dbOpen,canRun=()=>true,io={request:tabRequest,read:readState,write:apply}){
+  if(!canRun()||autoBusy||manualBlock||!autoDue(readAuto(),Date.now()).length)return;
+  return withAutoLock(async()=>{
+   if(!canRun()||autoBusy||manualBlock)return;
+   const due=autoDue(readAuto(),Date.now());if(!due.length)return;
+   autoBusy=true;notifyAuto();
+   try{
+    let tabs;
+    try{tabs=await io.request('list',{},2000);fail(Array.isArray(tabs),'Kengaytma javobi mos emas')}
+    catch(e){for(const base of due)if(readAuto()[base])setAuto(base,true,Date.now()+AUTO_INTERVAL,'Ulanish xatosi: '+e.message);return}
+    // Process one base at a time; a failed base cannot prevent others refreshing.
+    for(const base of due){
+     if(!canRun()||manualBlock)break;
+     if(!readAuto()[base]||readAuto()[base].next>Date.now())continue;
+     autoCurrent=base;notifyAuto();
+     try{
+      const t=tabs.find(x=>x.base===base&&!x.duplicate&&x.mode==='api');
+      fail(t,'Baza Chrome kengaytmasida sozlanmagan');
+      const prior=await io.read(dbOpen);
+      fail(prior.sources?.[base],'Avval qoldiqni nazorat qilib yuklang');
+      const raw=await io.request('capture',{base});
+      if(!canRun()||!readAuto()[base])continue;
+      const snapshot=parse(raw,base,true,'api');
+      if(snapshot.at===prior.sources[base].at){
+       fail(eq(snapshot.rows,JSON.parse(prior.sources[base].signature)),'Bir vaqtdagi eksportlar farqli');
+       setAuto(base,true,Date.now()+AUTO_INTERVAL,'Yangi eksport vaqti kutilmoqda');
+       continue;
+      }
+      // plan(auto=true) still rejects stale data, changed organisations and edited rows.
+      await io.write(dbOpen,[snapshot],true);
+      if(readAuto()[base])setAuto(base,true,Date.now()+AUTO_INTERVAL,'Muvaffaqiyatli yangilandi');
+      notifyAuto(true);
+     }catch(e){if(readAuto()[base])setAuto(base,true,Date.now()+AUTO_INTERVAL,'Yangilanmadi: '+e.message)}
+    }
+   }finally{autoBusy=false;autoCurrent='';notifyAuto(true)}
+  });
+ }
+ function startAuto(dbOpen,canRun=()=>true){
+  if(autoStarted)return;
+  autoStarted=true;
+  const run=()=>autoTick(dbOpen,canRun).catch(()=>{});
+  setTimeout(run,3500);setInterval(run,30000);
+  if(typeof window!=='undefined')window.addEventListener('focus',run);
  }
  function table(container,data,map={},scope='all'){
   container.replaceChildren();
@@ -281,14 +347,15 @@
  }
  function bind(root,dbOpen,openPage,initialScope='all',onScopeChange,readDirectory=()=>[]){
   const el=id=>root.querySelector('[data-id="'+id+'"]'),status=s=>{el('status').textContent=s};
-  let tabs=[],pending=null,busy=false,autoBases=[],timer=null,fromWeb=false,epoch=0;
+  let tabs=[],pending=null,busy=false,fromWeb=false,epoch=0;
+  startAuto(dbOpen);
   let scope=initialScope==='all'||initialScope===''||ownGroup(initialScope)?initialScope:'all', state={sources:{}}, overrides=Object.create(null), dir=[], groupMap=Object.create(null);
   try{overrides=cleanGroups(JSON.parse(localStorage.getItem(GROUP_KEY)||'{}'))}catch{}
   function loadDirectory(){try{dir=directoryCompanies(readDirectory())}catch{dir=[]}groupMap=effectiveGroups(overrides,dir)}
   loadDirectory();
   const scoped=()=>groupBases(tabs,state.sources,groupMap,scope);
   function selectScope(next){
-   if(busy||next===scope)return;
+   if(busy||autoBusy||next===scope)return;
    if(onScopeChange){onScopeChange(next);return}
    stop(true);scope=next;pending=null;el('preview').hidden=true;paint();status(groupLabel(scope)+' — bazani tanlang.');
   }
@@ -327,7 +394,7 @@
     select.value=Object.prototype.hasOwnProperty.call(overrides,inn)?overrides[inn]:'auto';
     select.disabled=busy;
     select.onchange=()=>{
-     if(busy){select.value=Object.prototype.hasOwnProperty.call(overrides,inn)?overrides[inn]:'auto';return}
+     if(busy||autoBusy){select.value=Object.prototype.hasOwnProperty.call(overrides,inn)?overrides[inn]:'auto';return}
      const next=cleanGroups(overrides),key=select.value;if(key==='auto')delete next[inn];else next[inn]=key;
      try{localStorage.setItem(GROUP_KEY,JSON.stringify(next))}catch(e){select.value=Object.prototype.hasOwnProperty.call(overrides,inn)?overrides[inn]:'auto';status('Faoliyat saqlanmadi: '+e.message);return}
      stop(true);overrides=next;loadDirectory();pending=null;el('preview').hidden=true;paint();
@@ -337,21 +404,47 @@
    }
    holder.append(t);
   }
+ function renderBaseStatus(){
+   const h=el('base-status');h.replaceChildren();
+   const prefs=readAuto(),names=[...new Set([...tabs.map(t=>t.base),...Object.keys(state.sources),...Object.keys(prefs)])].filter(b=>scope==='all'||(state.sources[b]?.orgs||[]).some(o=>groupMatch(groupMap,o.inn,scope))||(scope===''&&!state.sources[b])).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+   if(!names.length){const p=document.createElement('p');p.textContent='Bu kesimdagi baza hali topilmadi.';h.append(p);return}
+   const t=document.createElement('table'),head=t.createTHead().insertRow();
+   for(const label of ['Baza','Korxonalar','Oxirgi yuklash','Holati','Avtomatik yangilash']){const c=document.createElement('th');c.textContent=label;head.append(c)}
+   const body=t.createTBody();
+   const date=v=>new Date(v).toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent',dateStyle:'short',timeStyle:'short'});
+   for(const base of names){
+    const src=state.sources[base],cfg=prefs[base],online=tabs.some(t=>t.base===base&&!t.duplicate&&t.mode==='api'),r=body.insertRow();
+    r.insertCell().textContent=baseLabel(base);
+    r.insertCell().textContent=src?src.orgs.length:'—';
+    r.insertCell().textContent=src?(src.receivedAt?date(src.receivedAt):moment(src.at).label):'Hali yuklanmagan';
+    r.insertCell().textContent=autoCurrent===base?'Yangilanmoqda…':cfg?.message||(online?'Sozlangan':'Ulanish tekshirilmagan');
+    const c=r.insertCell(),label=document.createElement('label'),box=document.createElement('input');
+    box.type='checkbox';box.checked=!!cfg;box.disabled=busy||autoBusy||(!cfg&&(!online||!src?.receivedAt));box.setAttribute('aria-label',baseLabel(base)+' avtomatik yangilash');
+    label.style.display='flex';label.style.gap='8px';label.style.alignItems='center';
+    label.append(box,document.createTextNode(cfg?'Yoqilgan':'O‘chiq'));c.append(label);
+    if(cfg){const small=document.createElement('small');small.className='muted';small.textContent='Keyingi: '+date(cfg.next);c.append(small)}
+    box.onchange=()=>{
+     if(box.checked&&!confirm(baseLabel(base)+' qoldig‘i har 15 daqiqada avtomatik yangilansinmi?')){box.checked=false;return}
+     try{setAuto(base,box.checked,Date.now()+AUTO_INTERVAL,'Avtomatik jadval yoqildi');renderBaseStatus()}catch(e){status('Sozlama saqlanmadi: '+e.message);renderBaseStatus()}
+    };
+   }
+   h.append(t);
+  }
  function fillBases(){
    const old=el('base').value,list=scoped();
    el('base').replaceChildren(new Option(scope==='all'?'Barcha sozlangan bazalar':'Ushbu kesimdagi firmalar bazalari',''));
-   for(const b of list){const o=new Option(b.base+(b.duplicate?' (ikkita oyna)':''),b.base);o.disabled=!!b.duplicate;el('base').add(o)}
+   for(const b of list){const o=new Option(baseLabel(b.base)+(b.duplicate?' (ikkita oyna)':''),b.base);o.disabled=!!b.duplicate;el('base').add(o)}
    if(list.some(b=>b.base===old&&!b.duplicate))el('base').value=old;
   }
   function paint(){
    if(!connected())return;
-   loadDirectory();renderGroups();renderAssignments();fillBases();
+   loadDirectory();renderGroups();renderAssignments();fillBases();renderBaseStatus();
    table(el('records'),Object.entries(state.sources).map(([base,s])=>({base,...s})),groupMap,scope);
    el('undo').disabled=!state.backup||busy;sync();
   }
   const connected=()=>root.isConnected;
-  function stop(clear=false){epoch++;clearInterval(timer);timer=null;if(clear){autoBases=[];el('auto').disabled=true}el('auto').textContent='Avto yoqish'}
-  function sync(){el('refresh').disabled=busy||!scoped().some(t=>!t.duplicate);el('check').disabled=busy;el('base').disabled=busy;el('filebtn').disabled=busy;el('confirm').disabled=busy;root.querySelectorAll('[data-scope], [data-id=assignments] select').forEach(x=>x.disabled=busy);el('undo').disabled=busy||!state.backup}
+  function stop(){epoch++;}
+  function sync(){if(!connected())return;manualBlock=busy||!!pending;const blocked=busy||autoBusy;el('refresh').disabled=blocked||!scoped().some(t=>!t.duplicate);el('check').disabled=blocked;el('base').disabled=blocked;el('filebtn').disabled=blocked;el('confirm').disabled=blocked;root.querySelectorAll('[data-scope], [data-id=assignments] select').forEach(x=>x.disabled=blocked);el('undo').disabled=blocked||!state.backup;renderBaseStatus()}
   async function records(){state=await readState(dbOpen);paint()}
   async function list(){
    const result=await tabRequest('list',{},2000);fail(Array.isArray(result),'Kengaytma javobi mos emas');
@@ -359,7 +452,7 @@
    paint();
   }
   async function check(){
-   if(busy||!connected())return;
+   if(busy||autoBusy||!connected())return;
    busy=true;sync();
    try{
     await records();await list();
@@ -369,11 +462,11 @@
    catch(e){tabs=[];paint();status(e.message+'. JSON zaxira importi mavjud.')}
    finally{busy=false;await records().catch(e=>status(e.message));if(connected())sync()}
   }
-  async function capture(isAuto=false){
-   if(busy||!connected())return;
+  async function capture(){
+   if(busy||autoBusy||!connected())return;
    busy=true;sync();pending=null;el('preview').hidden=true;const run=epoch;
    try{
-    const ids=isAuto?autoBases.slice():(el('base').value?[el('base').value]:scoped().map(t=>t.base));
+    const ids=el('base').value?[el('base').value]:scoped().map(t=>t.base);
     fail(ids.length,'1C bazasi tanlanmagan');fail(ids.every(base=>scoped().some(t=>t.base===base)),'Tanlangan bazada ushbu faoliyatdagi firma yo‘q');fail(!tabs.some(t=>ids.includes(t.base)&&t.duplicate),'Bir baza ikki tabda ochilgan');
     const batch=[];
     for(let i=0;i<ids.length;i++){
@@ -382,8 +475,7 @@
      batch.push(parse(raw,ids[i],true,tabs.some(t=>t.base===ids[i]&&t.mode==='api')?'api':'web'));
     }
     fail(connected()&&epoch===run,'Yangilash to‘xtatildi');
-    if(isAuto){await apply(dbOpen,batch,true);status('Avtomatik yangilandi: '+ids.join(', '));await records()}
-    else{pending=batch;fromWeb=true;table(el('newrows'),pending,groupMap,'all');el('preview').hidden=false;status('Nazorat jami mos. Tanlangan bazalardagi barcha korxonalar quyida ko‘rsatilgan. 2910 ОСВ bilan tekshirib, tasdiqlang.')}
+    pending=batch;fromWeb=batch.every(x=>!!x.receivedAt);el('auto-offer').hidden=!fromWeb;el('auto-on-confirm').checked=fromWeb;table(el('newrows'),pending,groupMap,'all');el('preview').hidden=false;status('Nazorat jami mos. Barcha korxonalar quyida ko‘rsatilgan. 2910 ОСВ bilan tekshirib, tasdiqlang.');
    }catch(e){stop();if(connected())status('Yuklanmadi: '+e.message)}
    finally{busy=false;if(connected())sync()}
   }
@@ -391,32 +483,27 @@
   el('check').onclick=check;
   el('refresh').onclick=()=>{stop(true);capture()};
   el('confirm').onclick=async()=>{
-   if(busy||!pending)return;
+   if(busy||autoBusy||!pending)return;
    if(!confirm('Tanlangan bazalardagi BARCHA ko‘rsatilgan STIRlarning avvalgi qoldig‘i, shtrix-kodlari va seriyalari almashtiriladi. Nazorat jami 2910 bilan mosmi?'))return;
-   busy=true;sync();try{const batch=pending;await apply(dbOpen,batch);pending=null;el('preview').hidden=true;status('Qoldiq yuklandi: '+batch.map(x=>x.base).join(', '));el('auto').disabled=!fromWeb;autoBases=fromWeb?batch.map(x=>x.base):[];await records()}
+   busy=true;sync();try{const batch=pending,enable=fromWeb&&el('auto-on-confirm').checked;await apply(dbOpen,batch);pending=null;el('preview').hidden=true;status('Qoldiq yuklandi: '+batch.map(x=>x.base).join(', '));try{for(const x of batch)setAuto(x.base,enable,Date.now()+AUTO_INTERVAL,'Birinchi yuklash tasdiqlandi')}catch(e){status('Qoldiq yuklandi, lekin avtomatik sozlama saqlanmadi: '+e.message)}await records()}
    catch(e){status('Yuklanmadi: '+e.message)}finally{busy=false;sync();await records().catch(()=>{})}
   };
-  el('auto').onclick=()=>{
-   if(timer){stop();status('Avto to‘xtatildi');return}
-   if(!autoBases.length){status('Avval qoldiqni yuklang');return}
-   if(!confirm('Solishtiruv ochiq turganda shu bazalar har 15 daqiqada yangilansinmi?'))return;
-   timer=setInterval(()=>{if(!connected()){stop();return}capture(true)},900000);el('auto').textContent='Avto to‘xtatish';status('15 daqiqalik avtomatik kuzatuv yoqildi');
-  };
-  el('cancel').onclick=()=>{pending=null;el('preview').hidden=true;status('Yuklash bekor qilindi')};
+  el('cancel').onclick=()=>{pending=null;el('preview').hidden=true;sync();status('Yuklash bekor qilindi')};
   el('filebtn').onclick=()=>{stop(true);el('file').value='';el('file').click()};
   el('file').onchange=async()=>{
-   if(busy)return;busy=true;sync();pending=null;el('preview').hidden=true;
+   if(busy||autoBusy)return;busy=true;sync();pending=null;el('preview').hidden=true;
    try{
     const files=[...el('file').files];fail(files.length>0,'Fayl tanlanmagan');const batch=[];
     for(const f of files){fail(f.size<32000000,'Fayl juda katta');const raw=await f.text(),d=JSON.parse(raw.replace(/^\uFEFF/,''));const base=d.base||String(prompt('Eski V6.1 fayli qaysi 1C bazasidan olingan? Baza nomi (masalan, baza13):')||'').trim().toLowerCase();fail(scope==='all'||scope===''||(state.sources[base]?.orgs||[]).some(o=>groupMatch(groupMap,o.inn,scope)),'Fayldagi baza ushbu kesimga tegishli emas. Barcha korxonalar bo‘limida yuklang.');batch.push(parse(raw,base,false))}
-    pending=batch;fromWeb=false;table(el('newrows'),pending,groupMap,'all');el('preview').hidden=false;status('Bazadagi barcha ko‘rsatilgan korxonalar yangilanadi. Fayl sanasi va nazorat jamini tekshiring. Eski qoldiq joriy qoldiq emas.');
+    pending=batch;fromWeb=false;el('auto-offer').hidden=true;table(el('newrows'),pending,groupMap,'all');el('preview').hidden=false;status('Bazadagi barcha ko‘rsatilgan korxonalar yangilanadi. Fayl sanasi va nazorat jamini tekshiring. Eski qoldiq joriy qoldiq emas.');
    }catch(e){status('Fayl yuklanmadi: '+e.message)}finally{busy=false;sync()}
   };
-  el('undo').onclick=async()=>{if(busy||!confirm('Oxirgi yuklashdan avvalgi qoldiqni tiklaysizmi?'))return;stop(true);busy=true;sync();try{await apply(dbOpen,null,false,true);status('Avvalgi qoldiq tiklandi');await records()}catch(e){status(e.message)}finally{busy=false;sync();await records().catch(()=>{})}};
+  el('undo').onclick=async()=>{if(busy||autoBusy||!confirm('Oxirgi yuklashdan avvalgi qoldiqni tiklaysizmi? Avtomatik yangilanish to‘xtatiladi.'))return;stop(true);busy=true;sync();try{saveAuto({});await apply(dbOpen,null,false,true);status('Avvalgi qoldiq tiklandi');await records()}catch(e){status(e.message)}finally{busy=false;sync();await records().catch(()=>{})}};
   el('open').onclick=()=>{stop(true);openPage()};
   root.querySelectorAll('[data-scope]').forEach(btn=>btn.onclick=()=>selectScope(btn.dataset.scope));
+  const onAuto=changed=>{if(!connected())return;if(changed&&!busy&&!pending){records().catch(e=>status(e.message));if(!autoBusy&&!tabs.length)check()}else sync()};autoListeners.add(onAuto);
   paint();check();
-  return ()=>stop(true);
+  return ()=>{stop();manualBlock=false;autoListeners.delete(onAuto)};
  }
- return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,groupOf,groupMatch,groupBases,groupSummary,exactDisplay,directoryCompanies,companyCatalog,effectiveGroups,companyRows};
+ return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,groupOf,groupMatch,groupBases,groupSummary,exactDisplay,directoryCompanies,companyCatalog,effectiveGroups,companyRows,startAuto,cleanAuto,autoDue,autoTick,AUTO_KEY,AUTO_INTERVAL};
 });
