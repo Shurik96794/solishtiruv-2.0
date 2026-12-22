@@ -251,12 +251,6 @@
  #stock2910 h3{margin:0 0 4px;font-size:20px}
  #stock2910 .s2910-head,#stock2910 .s2910-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
  #stock2910 .s2910-actions{justify-content:flex-start;margin:15px 0}
- #stock2910 .s2910-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 8px}
- #stock2910 .s2910-group{display:block;width:100%;text-align:left;border:1px solid var(--app-border);border-radius:12px;background:var(--app-bg);color:var(--app-text);padding:14px;box-shadow:none;min-width:0}
- #stock2910 .s2910-group[aria-pressed="true"]{border-color:var(--app-accent);background:var(--app-soft);outline:1px solid var(--app-accent)}
- #stock2910 .s2910-group strong{display:block;font-size:19px;margin:14px 0 3px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
- #stock2910 .s2910-group .s2910-amount{display:block;font-size:12px;overflow-wrap:anywhere;line-height:1.5}
- #stock2910 .s2910-group small{display:block;margin-top:4px;line-height:1.4}
  #stock2910 .s2910-scope{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
  #stock2910 .s2910-scope button[aria-pressed="true"]{border-color:var(--app-accent);color:var(--app-accent);background:var(--app-soft)}
  #stock2910 select{max-width:100%;min-width:180px}
@@ -271,21 +265,10 @@
  #stock2910{padding:22px!important}
  #stock2910 .s2910-head{align-items:flex-start;margin-bottom:16px;gap:16px}
  #stock2910 .s2910-head h3{font-size:23px;letter-spacing:-.5px;line-height:1.2}
- #stock2910 .s2910-dashboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0 18px}
- #stock2910 .s2910-kpi{border:1px solid var(--app-border);padding:16px 14px;border-radius:12px;min-width:0;background:var(--app-soft)}
- #stock2910 .s2910-kpi:first-child{background:var(--app-accent-soft);border-color:var(--app-border)}
- #stock2910 .s2910-kpi .k-label{display:block;font-size:12px;color:var(--app-muted);font-weight:600}
- #stock2910 .s2910-kpi strong{display:block;line-height:1.2;font-size:clamp(18px,1.7vw,25px);letter-spacing:-.6px;overflow-wrap:anywhere;margin:11px 0 5px;font-variant-numeric:tabular-nums}
- #stock2910 .s2910-kpi .k-note{font-size:11px;color:var(--app-muted)}
  #stock2910 .s2910-section{border:1px solid var(--app-border);border-radius:12px;margin:16px 0;background:var(--app-surface);overflow:hidden}
  #stock2910 .s2910-section-head{padding:14px 16px;display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--app-border)}
  #stock2910 .s2910-section-head h4{font-size:16px;margin:0;color:var(--app-text)}
  #stock2910 .s2910-section-body{padding:12px 16px}
- #stock2910 .s2910-groups{margin:8px 0 12px;gap:10px}
- #stock2910 .s2910-group{border-left:3px solid var(--app-accent);background:var(--app-surface);padding:13px 15px}
- #stock2910 .s2910-group strong{margin:10px 0 4px;font-size:18px}
- #stock2910 .s2910-group:hover{border-color:var(--app-accent);background:var(--app-soft)}
- #stock2910 .s2910-group b{font-size:14px}
  #stock2910 .s2910-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
  #stock2910 .s2910-toolbar select,#stock2910 .s2910-toolbar input{min-width:130px;max-width:100%;padding:9px 10px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface);color:var(--app-text);font:inherit}
  #stock2910 .s2910-toolbar input[type=search]{flex:1;min-width:210px}
@@ -331,13 +314,10 @@
  #stock2910 .s2910-settings{margin:12px 0;box-shadow:none}
  #stock2910 .s2910-settings[open]>summary{margin-bottom:12px}
  #stock2910 .s2910-empty{padding:24px;text-align:center;color:var(--app-muted)}
- @media(max-width:1100px){#stock2910 .s2910-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}}
- @media(max-width:700px){#stock2910 .s2910-dashboard-main{grid-template-columns:1fr}#stock2910{padding:12px!important}#stock2910 .s2910-groups{grid-template-columns:1fr}#stock2910 select{min-width:0}#stock2910 .s2910-kpi{padding:12px}#stock2910 .s2910-toolbar{width:100%}#stock2910 .s2910-toolbar select{flex:1}#stock2910 .s2910-section-head,#stock2910 .s2910-section-body{padding:12px}}
+ @media(max-width:700px){#stock2910 .s2910-dashboard-main{grid-template-columns:1fr}#stock2910{padding:12px!important}#stock2910 select{min-width:0}#stock2910 .s2910-toolbar{width:100%}#stock2910 .s2910-toolbar select{flex:1}#stock2910 .s2910-section-head,#stock2910 .s2910-section-body{padding:12px}}
  
  </style>
  <div class="s2910-head"><div><h3 data-id="scope-label">Barcha korxonalar</h3><small class="muted">2910 hisob · Joriy qoldiq</small></div><div class="s2910-toolbar"><button class="secondary" type="button" data-id="check">Ulanishni tekshirish</button></div></div>
- <div class="s2910-dashboard" data-id="dashboard" aria-label="Jami qoldiq"></div>
- <div class="s2910-groups" data-id="groups" aria-label="Faoliyat kesimlari"></div>
  <div class="s2910-scope"><button class="secondary" type="button" data-scope="all">Barcha korxonalar</button><button class="secondary" type="button" data-scope="">Biriktirilmagan <span data-id="unassigned-count"></span></button></div>
  <div class="s2910-dashboard-main"><div class="s2910-insight"><h4>Qoldiq summasi bo‘yicha yirik korxonalar</h4><div data-id="rank"></div></div><div class="s2910-insight"><h4>Ma’lumotlar sifati</h4><div class="s2910-quality" data-id="quality"></div><p class="muted" style="margin:9px 0 0">Tovarlar ro‘yxatini ko‘rish uchun ko‘rsatkichni bosing.</p></div></div>
  <div class="s2910-section"><div class="s2910-section-head"><div><h4>1C dan qoldiq olish</h4><small class="muted" data-id="base-summary">Bazalar tekshirilmoqda…</small></div><div class="s2910-toolbar"><button class="primary" type="button" data-id="refresh" disabled>↻ Barchasini yangilash</button></div></div><div class="s2910-section-body"><div class="s2910-info" role="status" data-id="status">Ulanish tekshirilmoqda…</div><div class="s2910-table" data-id="base-status"></div><small class="muted">Avtomatik yangilash: sayt ochiq turganda har 15 daqiqada. Birinchi yuklashni tasdiqlash kerak.</small></div></div>
@@ -491,12 +471,6 @@
    if(onScopeChange){onScopeChange(next);return}
    stop(true);scope=next;pending=null;el('preview').hidden=true;paint();status(groupLabel(scope)+' — kerakli baza yonida Yangilashni bosing.');
   }
-  function renderDashboard(){
-   const h=el('dashboard');h.replaceChildren();
-   const x=totals(firmRows),stats=groupSummary(tabs,state.sources,groupMap,scope,dir);
-   const cards=[['Jami summa',firmRows.length?exactDisplay(x.amount,2):'—','so‘m'],['Miqdor',firmRows.length?exactDisplay(x.qty,6):'—','dona'],['SKU satrlari',firmRows.length?fmt(x.skus):'—','korxonalar bo‘yicha'],['Korxonalar',fmt(x.companies),fmt(stats.orgs)+' ta ma’lumotnomada · '+fmt(x.bases)+' ta yuklangan baza']];
-   for(const [label,value,note] of cards){const c=document.createElement('div');c.className='s2910-kpi';const l=document.createElement('span'),v=document.createElement('strong'),n=document.createElement('span');l.className='k-label';l.textContent=label;v.textContent=value;n.className='k-note';n.textContent=note;c.append(l,v,n);h.append(c)}
-  }
   function renderInsights(){
    const rank=el('rank');rank.replaceChildren();
    const top=firmRows.filter(r=>r.amount>0).sort((a,b)=>b.amount-a.amount).slice(0,5);
@@ -536,17 +510,7 @@
    const empty=length?'Qidiruv bo‘yicha natija topilmadi.':'Hali qoldiq yuklanmagan. Yuqoridan 1C bazasini tanlang.';
    if(isProduct)productTable(el('records'),list,recordPage,PAGE_SIZE,empty);else table(el('records'),[],groupMap,scope,{firms:list,page:recordPage,pageSize:PAGE_SIZE,empty,onCompany:inn=>setView('products',inn)});
   }
-  function renderGroups(){
-   const holder=el('groups');holder.replaceChildren();holder.hidden=scope!=='all';
-   for(const [key,label] of Object.entries(GROUPS)){
-    const stats=groupSummary(tabs,state.sources,groupMap,key,dir),btn=document.createElement('button');
-    btn.type='button';btn.className='s2910-group';btn.dataset.scope=key;btn.setAttribute('aria-pressed',String(scope===key));
-    const caption=document.createElement('b');caption.textContent=label;
-    const number=document.createElement('strong');number.textContent=stats.loaded?exactDisplay(stats.qty,6)+' dona':'—';
-    const amount=document.createElement('span');amount.className='s2910-amount';amount.textContent=stats.loaded?exactDisplay(stats.amount,2)+' so‘m':'Qoldiq yuklanmagan';
-    const meta=document.createElement('small');meta.className='muted';meta.textContent=stats.orgs+' korxona · '+stats.loaded+' yuklangan · '+stats.bases+' baza';
-    btn.append(caption,number,amount,meta);btn.onclick=()=>selectScope(key);holder.append(btn);
-   }
+  function renderScope(){
    el('unassigned-count').textContent='('+groupSummary(tabs,state.sources,groupMap,'',dir).orgs+')';
    el('scope-label').textContent=groupLabel(scope);
    root.querySelectorAll('[data-scope]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.scope===scope)));
@@ -616,7 +580,7 @@
   }
   function paint(){
    if(!connected())return;
-   loadDirectory();const data=Object.entries(state.sources).map(([base,s])=>({base,...s,rows:s.rows||JSON.parse(s.signature)}));firmRows=companyRows(data,groupMap,scope);stockProducts=productRows(data,groupMap,scope);renderDashboard();renderGroups();renderInsights();renderAssignments();renderRecords();
+   loadDirectory();const data=Object.entries(state.sources).map(([base,s])=>({base,...s,rows:s.rows||JSON.parse(s.signature)}));firmRows=companyRows(data,groupMap,scope);stockProducts=productRows(data,groupMap,scope);renderScope();renderInsights();renderAssignments();renderRecords();
    el('undo').disabled=!state.backup||busy;sync();
   }
   const connected=()=>root.isConnected;
