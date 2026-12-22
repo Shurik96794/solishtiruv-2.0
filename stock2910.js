@@ -359,15 +359,30 @@
  <dialog class="s2910-settings-dialog" data-id="settings" aria-labelledby="s2910-settings-title"><div class="s2910-section-head" style="padding:0 0 12px"><h4 id="s2910-settings-title">1C integratsiya sozlamalari</h4><button class="secondary" data-id="settings-close" type="button" aria-label="Sozlamalarni yopish">Yopish ×</button></div>
  <section class="s2910-settings"><h4>Korxonalarni faoliyatga biriktirish</h4><p class="muted">STIR bo‘yicha faoliyat tanlang. Do‘kon rekvizitlaridagi aniq faoliyat avtomatik qo‘llanadi; qo‘lda tanlov ustun.</p><input data-id="company-search" type="search" placeholder="Korxona nomi yoki STIR" aria-label="Korxonani qidirish"><small class="muted" data-id="assignment-status" role="status"></small><div class="s2910-table" data-id="assignments"></div></section>
  <section class="s2910-settings"><h4>Qo‘shimcha amallar va zaxira</h4><div class="s2910-actions"><button class="secondary" data-id="filebtn" type="button">JSON zaxira orqali yuklash</button><input data-id="file" type="file" accept=".json" multiple hidden><button class="secondary" data-id="undo" type="button" disabled>Oxirgi yuklashni tiklash</button></div><p class="muted">Tanlangan bazadagi barcha korxonalar birga yangilanadi; faoliyat kesimi faqat ko‘rinishni ajratadi. Shtrix-kodlar va seriyalar ham yangi eksportga mos yangilanadi. Markirovka olinmaydi. Ma’lumot joriy Chrome profilida saqlanadi.</p></section></dialog></section>`;
+ // Connector protocol v1 is independent of the site release number.
+ // Keep these wire names and payloads compatible with Chrome 3.3.1.
  function tabRequest(op,args={},timeout=105000){
-  const id=crypto.randomUUID();
+  if(!['list','capture'].includes(op)||(op==='capture'&&!baseRE.test(args.base||'')))return Promise.reject(Error('Connector amali noto‘g‘ri'));
+  const id=crypto.randomUUID(),request={channel:'stock2910:request',id,op};
+  if(op==='capture')request.base=args.base;
   return new Promise((resolve,reject)=>{
    const listener=e=>{if(e.source!==window||e.origin!==location.origin||e.data?.channel!=='stock2910:response'||e.data.id!==id)return;
-    cleanup();e.data.error?reject(Error(e.data.error)):resolve(e.data.result)};
-   const timer=setTimeout(()=>{cleanup();reject(Error('Kengaytma javob bermadi. Solishtiruv 2910 kengaytmasini o‘rnating yoki sahifani yangilang'))},timeout);
+    cleanup();if(e.data.error){reject(Error(e.data.error));return}resolve(e.data.result)};
+   const timer=setTimeout(()=>{cleanup();const error=Error(op==='list'?'Connector javob bermadi. Chrome kengaytmasi yoqilganini tekshiring.':'1C javob berish vaqti tugadi. Ulanishni tekshirib qayta urinib ko‘ring.');error.code='CONNECTOR_TIMEOUT';reject(error)},timeout);
    function cleanup(){clearTimeout(timer);window.removeEventListener('message',listener)}
-   window.addEventListener('message',listener);window.postMessage({channel:'stock2910:request',id,op,...args},location.origin);
+   window.addEventListener('message',listener);window.postMessage(request,location.origin);
   });
+ }
+ async function connectorList(request=tabRequest){
+  // document_idle injection and service worker startup may take time after a page reload.
+  // Retry discovery only, never the stock capture or write operation.
+  let result;
+  for(let attempt=0;attempt<3;attempt++){
+   try{result=await request('list',{},3000);break}
+   catch(e){if(attempt===2)throw e}
+  }
+  fail(Array.isArray(result),'Connector javobi mos emas');
+  return result.filter(t=>t&&typeof t.base==='string'&&baseRE.test(t.base));
  }
  const AUTO_KEY='stock2910:auto:v2', AUTO_INTERVAL=900000;
  const baseLabel=base=>base==='baza54'?'Artel · baza54':base;
@@ -403,7 +418,7 @@
    autoBusy=true;notifyAuto();
    try{
     let tabs;
-    try{tabs=await io.request('list',{},2000);fail(Array.isArray(tabs),'Kengaytma javobi mos emas')}
+    try{tabs=await connectorList(io.request)}
     catch(e){for(const base of due)if(readAuto()[base])setAuto(base,true,Date.now()+AUTO_INTERVAL,'Ulanish xatosi: '+e.message);return}
     // Process one base at a time; a failed base cannot prevent others refreshing.
     for(const base of due){
@@ -626,18 +641,17 @@
   function sync(){if(!connected())return;manualBlock=busy||!!pending;const blocked=busy||autoBusy;el('refresh').disabled=blocked||!scoped().some(t=>!t.duplicate);el('check').disabled=blocked;el('filebtn').disabled=blocked;el('confirm').disabled=blocked;root.querySelectorAll('[data-scope], [data-id=assignments] select').forEach(x=>x.disabled=blocked);el('undo').disabled=blocked||!state.backup;renderBaseStatus()}
   async function records(){state=await readState(dbOpen);paint()}
   async function list(){
-   let result;try{result=await tabRequest('list',{},3000)}catch{result=await tabRequest('list',{},3000)}fail(Array.isArray(result),'Kengaytma javobi mos emas');
-   tabs=result.filter(t=>t&&typeof t.base==='string'&&baseRE.test(t.base));
+   tabs=await connectorList();
   }
   async function check(){
    if(busy||autoBusy||!connected())return;
    busy=true;sync();
    try{
     state=await readState(dbOpen);
-    try{await list()}catch(e){tabs=[];paint();status('Kengaytma bilan aloqa bo‘lmadi. Chrome kengaytmasini tekshiring, Ctrl+F5 bosing va qayta urinib ko‘ring.');return}
+    try{await list()}catch(e){tabs=[];paint();status('Connector bilan aloqa yo‘q. Chrome’da Solishtiruv 2910 yoqilganini tekshiring, so‘ng «Ulanishni tekshirish»ni bosing. Avvalgi qoldiq saqlangan.');return}
     paint();
     const visible=scoped();
-    status(visible.length?visible.length+' ta baza kengaytma ro‘yxatida. Kerakli baza yonidagi Yuklash yoki Yangilashni bosing.':(tabs.length?'Bu faoliyatdagi firmalar uchun 1C qoldig‘i hali yuklanmagan. Barcha korxonalar bo‘limida bazani yuklang va firmalarni biriktiring.':'Chrome kengaytmasiga bazalarni qo‘shing.'));
+    status(visible.length?'Connector ulangan · '+visible.length+' ta baza. Kerakli baza yonidagi Yuklash yoki Yangilashni bosing.':(tabs.length?'Bu faoliyatdagi firmalar uchun 1C qoldig‘i hali yuklanmagan. Barcha korxonalar bo‘limida bazani yuklang va firmalarni biriktiring.':'Chrome kengaytmasiga bazalarni qo‘shing.'));
    }
    catch(e){status('Ma’lumotlar o‘qilmadi: '+e.message)}
    finally{busy=false;if(connected())sync()}
@@ -700,8 +714,10 @@
   el('open').onclick=()=>{stop(true);openPage()};
   root.querySelectorAll('[data-scope]').forEach(btn=>btn.onclick=()=>selectScope(btn.dataset.scope));
   const onAuto=changed=>{if(!connected())return;if(changed&&!busy&&!pending){records().catch(e=>status(e.message));if(!autoBusy&&!tabs.length)check()}else sync()};autoListeners.add(onAuto);
+  const reconnect=()=>{if(!tabs.length&&!busy&&!autoBusy&&!pending&&connected())check()};
+  window.addEventListener('focus',reconnect);
   paint();check();
-  return ()=>{stop();clearTimeout(searchTimer);manualBlock=false;autoListeners.delete(onAuto)};
+  return ()=>{stop();clearTimeout(searchTimer);manualBlock=false;autoListeners.delete(onAuto);window.removeEventListener('focus',reconnect)};
  }
- return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,readGroupOverrides,groupOf,groupMatch,groupBases,groupSummary,exactDisplay,directoryCompanies,companyCatalog,effectiveGroups,companyRows,productRows,productIssues,filterProducts,totals,filterFirms,setWorkspaceTab,basePresentation,startAuto,cleanAuto,autoDue,autoTick,AUTO_KEY,AUTO_INTERVAL};
+ return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,readGroupOverrides,groupOf,groupMatch,groupBases,groupSummary,exactDisplay,directoryCompanies,companyCatalog,effectiveGroups,companyRows,productRows,productIssues,filterProducts,totals,filterFirms,setWorkspaceTab,basePresentation,startAuto,cleanAuto,autoDue,autoTick,AUTO_KEY,AUTO_INTERVAL,tabRequest,connectorList};
 });
