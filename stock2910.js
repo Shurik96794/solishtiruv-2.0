@@ -6,20 +6,34 @@
 })(typeof globalThis==='undefined'?window:globalThis,function(){
  'use strict';
  const KEY='stock2910:state:v1', MAX_ROWS=100000, MAX_BATCH_ROWS=250000, MAX_EXPANDED=250000;
- const GROUP_KEY='stock2910:companyActivities:v2';
- const GROUPS=Object.freeze({artel:'Artel',main:'Asosiy faoliyat',logistics:'Logistika faoliyati'});
+ const GROUP_KEY='stock2910:companyActivities:v3', LEGACY_GROUP_KEY='stock2910:companyActivities:v2';
+ const GROUPS=Object.freeze({furniture:'Mebel',phone:'Smartfon',main:'Asosiy faoliyat',gold:'Tillo'});
  const ownGroup=k=>Object.prototype.hasOwnProperty.call(GROUPS,k);
  const groupLabel=k=>k==='all'?'Barcha korxonalar':ownGroup(k)?GROUPS[k]:'Biriktirilmagan';
  // A STIR identifies a legal entity independently of its database or store.
  // Only explicit, non-conflicting directory classifications are used.
  function directoryGroup(value){
-  const t=String(value??'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
-  const key=({'artel':'artel','artel faoliyati':'artel','asosiy faoliyat':'main','logistika':'logistics','logistika faoliyati':'logistics','ishonch baza — asosiy faoliyat':'main','ishonch baza — logistika faoliyati':'logistics'})[t];return ownGroup(key)?key:'';
+  const t=String(value??'').normalize('NFKC').trim().toLowerCase().replace(/[–—]/g,'-').replace(/\s+/g,' ');
+  const key=({
+   'mebel':'furniture','mebel faoliyati':'furniture','мебель':'furniture','мебельная деятельность':'furniture',
+   'smartfon':'phone','smartfonlar':'phone','smartfon faoliyati':'phone','telefon':'phone','telefonlar':'phone','mobil telefon':'phone','telefon faoliyati':'phone','смартфон':'phone','смартфоны':'phone','телефон':'phone','телефоны':'phone',
+   'asosiy faoliyat':'main','asosiy':'main','umumiy':'main','ishonch baza - asosiy faoliyat':'main','основная деятельность':'main','общая деятельность':'main',
+   'tillo':'gold','tilla':'gold','tillo faoliyati':'gold','tilla faoliyati':'gold','zargarlik':'gold','zargarlik faoliyati':'gold','золото':'gold','ювелирные изделия':'gold'
+  })[t];return ownGroup(key)?key:'';
  }
  function cleanGroups(value){
   const map=Object.create(null);
   if(value&&typeof value==='object'&&!Array.isArray(value))for(const [inn,group] of Object.entries(value))if(validInn(inn)&&(group===''||ownGroup(group)))map[inn]=group;
   return map;
+ }
+ function readGroupOverrides(storage){
+  try{
+   const current=storage.getItem(GROUP_KEY);
+   if(current!==null)return cleanGroups(JSON.parse(current));
+   // Keep the old mapping in its original key for recovery. Only still-valid manual
+   // categories migrate; removed Artel/Logistika categories are never guessed.
+   return cleanGroups(JSON.parse(storage.getItem(LEGACY_GROUP_KEY)||'{}'));
+  }catch{return Object.create(null)}
  }
  function directoryCompanies(records){
   const byInn=new Map();
@@ -485,7 +499,7 @@
   const PAGE_SIZE=25;
   startAuto(dbOpen);
   let scope=initialScope==='all'||initialScope===''||ownGroup(initialScope)?initialScope:'all', state={sources:{}}, overrides=Object.create(null), dir=[], groupMap=Object.create(null);
-  try{overrides=cleanGroups(JSON.parse(localStorage.getItem(GROUP_KEY)||'{}'))}catch{}
+  try{overrides=readGroupOverrides(localStorage)}catch{}
   function loadDirectory(){try{dir=directoryCompanies(readDirectory())}catch{dir=[]}groupMap=effectiveGroups(overrides,dir)}
   loadDirectory();
   const scoped=()=>groupBases(tabs,state.sources,groupMap,scope);
@@ -689,5 +703,5 @@
   paint();check();
   return ()=>{stop();clearTimeout(searchTimer);manualBlock=false;autoListeners.delete(onAuto)};
  }
- return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,groupOf,groupMatch,groupBases,groupSummary,exactDisplay,directoryCompanies,companyCatalog,effectiveGroups,companyRows,productRows,productIssues,filterProducts,totals,filterFirms,setWorkspaceTab,basePresentation,startAuto,cleanAuto,autoDue,autoTick,AUTO_KEY,AUTO_INTERVAL};
+ return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,readGroupOverrides,groupOf,groupMatch,groupBases,groupSummary,exactDisplay,directoryCompanies,companyCatalog,effectiveGroups,companyRows,productRows,productIssues,filterProducts,totals,filterFirms,setWorkspaceTab,basePresentation,startAuto,cleanAuto,autoDue,autoTick,AUTO_KEY,AUTO_INTERVAL};
 });
