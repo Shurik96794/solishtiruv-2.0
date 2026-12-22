@@ -241,19 +241,60 @@
  #stock2910 .s2910-settings{border:1px solid var(--app-border);border-radius:9px;padding:12px;margin:14px 0}
  #stock2910 .s2910-settings summary{cursor:pointer;font-weight:600}
  #stock2910 [hidden]{display:none!important}#stock2910 .muted{font-size:13px}
- @media(max-width:700px){#stock2910 .s2910-groups{grid-template-columns:1fr}#stock2910 select{min-width:0}}
+ #stock2910{padding:22px!important}
+ #stock2910 .s2910-head{align-items:flex-start;margin-bottom:16px;gap:16px}
+ #stock2910 .s2910-head h3{font-size:23px;letter-spacing:-.5px;line-height:1.2}
+ #stock2910 .s2910-dashboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0 18px}
+ #stock2910 .s2910-kpi{border:1px solid var(--app-border);padding:16px 14px;border-radius:12px;min-width:0;background:var(--app-soft)}
+ #stock2910 .s2910-kpi:first-child{background:var(--app-accent-soft);border-color:var(--app-border)}
+ #stock2910 .s2910-kpi .k-label{display:block;font-size:12px;color:var(--app-muted);font-weight:600}
+ #stock2910 .s2910-kpi strong{display:block;line-height:1.2;font-size:clamp(18px,1.7vw,25px);letter-spacing:-.6px;overflow-wrap:anywhere;margin:11px 0 5px;font-variant-numeric:tabular-nums}
+ #stock2910 .s2910-kpi .k-note{font-size:11px;color:var(--app-muted)}
+ #stock2910 .s2910-section{border:1px solid var(--app-border);border-radius:12px;margin:16px 0;background:var(--app-surface);overflow:hidden}
+ #stock2910 .s2910-section-head{padding:14px 16px;display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--app-border)}
+ #stock2910 .s2910-section-head h4{font-size:16px;margin:0;color:var(--app-text)}
+ #stock2910 .s2910-section-body{padding:12px 16px}
+ #stock2910 .s2910-groups{margin:8px 0 12px;gap:10px}
+ #stock2910 .s2910-group{border-left:3px solid var(--app-accent);background:var(--app-surface);padding:13px 15px}
+ #stock2910 .s2910-group strong{margin:10px 0 4px;font-size:18px}
+ #stock2910 .s2910-group:hover{border-color:var(--app-accent);background:var(--app-soft)}
+ #stock2910 .s2910-group b{font-size:14px}
+ #stock2910 .s2910-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
+ #stock2910 .s2910-toolbar select,#stock2910 .s2910-toolbar input{min-width:130px;max-width:100%;padding:9px 10px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface);color:var(--app-text);font:inherit}
+ #stock2910 .s2910-toolbar input[type=search]{flex:1;min-width:210px}
+ #stock2910 .s2910-toolbar button{white-space:nowrap}
+ #stock2910 .s2910-info{padding:11px 13px;background:var(--app-soft);border-radius:8px;font-size:13px;margin:10px 0 0}
+ #stock2910 .s2910-table:empty{min-height:48px}
+ #stock2910 table{min-width:760px;font-size:13px;margin:0}
+ #stock2910 th{font-size:11px;text-transform:none;letter-spacing:.15px;color:var(--app-muted);white-space:nowrap}
+ #stock2910 td{vertical-align:middle;padding:12px 10px}
+ #stock2910 tbody tr:hover td{background:var(--app-soft)}
+ #stock2910 tfoot td{background:var(--app-accent-soft)!important;color:var(--app-text)!important;border-bottom:none}
+ #stock2910 .s2910-company{display:block;font-weight:650;min-width:160px;max-width:340px;white-space:normal;overflow-wrap:anywhere}
+ #stock2910 .s2910-sub{display:block;color:var(--app-muted);font-size:11px;margin-top:4px}
+ #stock2910 .s2910-pill{display:inline-flex;align-items:center;font-size:11px;line-height:1.4;font-weight:600;border-radius:999px;padding:4px 9px;background:var(--app-soft);border:1px solid var(--app-border);color:var(--app-muted);white-space:normal}
+ #stock2910 .s2910-pill.good{color:var(--app-accent);background:var(--app-accent-soft);border-color:var(--app-border)}
+ #stock2910 .s2910-pill.bad{color:#b45309;background:#fff3df;border-color:#f3d3a3}
+ #stock2910 .s2910-pager{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--app-border)}
+ #stock2910 .s2910-pager button{padding:6px 12px}
+ #stock2910 .s2910-settings{margin:12px 0;box-shadow:none}
+ #stock2910 .s2910-settings[open]>summary{margin-bottom:12px}
+ #stock2910 .s2910-empty{padding:24px;text-align:center;color:var(--app-muted)}
+ @media(max-width:1100px){#stock2910 .s2910-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:700px){#stock2910{padding:12px!important}#stock2910 .s2910-groups{grid-template-columns:1fr}#stock2910 select{min-width:0}#stock2910 .s2910-kpi{padding:12px}#stock2910 .s2910-toolbar{width:100%}#stock2910 .s2910-toolbar select{flex:1}#stock2910 .s2910-section-head,#stock2910 .s2910-section-body{padding:12px}}
+ 
  </style>
- <div class="s2910-head"><div><h3>2910 · Joriy qoldiq</h3><small class="muted" data-id="scope-label">Barcha korxonalar</small></div><button class="secondary" type="button" data-id="check">Ulanishni tekshirish</button></div>
+ <div class="s2910-head"><div><h3 data-id="scope-label">Barcha korxonalar</h3><small class="muted">2910 hisob · Joriy qoldiq</small></div><div class="s2910-toolbar"><button class="secondary" type="button" data-id="check">Ulanishni tekshirish</button></div></div>
+ <div class="s2910-dashboard" data-id="dashboard" aria-label="Jami qoldiq"></div>
  <div class="s2910-groups" data-id="groups" aria-label="Faoliyat kesimlari"></div>
  <div class="s2910-scope"><button class="secondary" type="button" data-scope="all">Barcha korxonalar</button><button class="secondary" type="button" data-scope="">Biriktirilmagan <span data-id="unassigned-count"></span></button></div>
- <h4>Bazalar va avtomatik yangilanish</h4><div class="s2910-table" data-id="base-status"></div><p class="muted">Avtomatik yangilanish har 15 daqiqada, Solishtiruv ochiq turganda ishlaydi; qo‘lda qoldiq tahrirlanadigan bo‘limda vaqtincha pauza qilinadi. Birinchi yuklash tasdiqlanishi kerak.</p>
- <details class="s2910-settings" data-id="settings"><summary>Korxonalarni faoliyatga biriktirish</summary><p class="muted">Firma STIRi bo‘yicha biriktiriladi. Do‘kon rekvizitlaridagi aniq faoliyat avtomatik qo‘llanadi. Qo‘lda tanlov ustun turadi.</p><input data-id="company-search" type="search" placeholder="Korxona nomi yoki STIR" aria-label="Korxonani qidirish"><div class="s2910-table" data-id="assignments"></div></details>
- <div class="s2910-actions"><label for="s2910-base">Baza:</label><select id="s2910-base" data-id="base"><option value="">Barcha sozlangan bazalar</option></select><button class="primary" type="button" data-id="refresh" disabled>↻ Qoldiqni yangilash</button></div>
- <div class="s2910-info" role="status" data-id="status">Ulanish tekshirilmoqda…</div>
- <div data-id="preview" hidden><h4>Yuklashdan oldingi nazorat</h4><div class="s2910-table" data-id="newrows"></div><label data-id="auto-offer" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input data-id="auto-on-confirm" type="checkbox" checked> Tasdiqlagandan keyin har 15 daqiqada avtomatik yangilash</label><div class="s2910-actions"><button class="primary" data-id="confirm" type="button">Tasdiqlash va yuklash</button><button class="secondary" data-id="cancel" type="button">Bekor qilish</button></div></div>
- <h4>Korxonalar kesimida oxirgi qoldiq</h4><div class="s2910-table" data-id="records"></div>
- <div class="s2910-actions"><button class="secondary" data-id="open" type="button">1C qoldig‘ini ochish</button><button class="secondary" data-id="filebtn" type="button">JSON zaxira orqali yuklash</button><input data-id="file" type="file" accept=".json" multiple hidden><button class="secondary" data-id="undo" type="button" disabled>Oxirgi yuklashni tiklash</button></div>
- <p class="muted">Tanlangan bazadagi barcha korxonalar birga yangilanadi; faoliyat kesimi faqat ko‘rinishni ajratadi. Shtrix-kodlar va seriyalar ham yangi eksportga mos yangilanadi. Markirovka olinmaydi. Ma’lumot joriy Chrome profilida saqlanadi.</p></section>`;
+ <div class="s2910-section"><div class="s2910-section-head"><h4>1C dan qoldiq olish</h4><div class="s2910-toolbar"><label for="s2910-base">Baza:</label><select id="s2910-base" data-id="base"><option value="">Barcha sozlangan bazalar</option></select><button class="primary" type="button" data-id="refresh" disabled>↻ Qoldiqni yangilash</button></div></div><div class="s2910-section-body"><div class="s2910-table" data-id="base-status"></div><div class="s2910-info" role="status" data-id="status">Ulanish tekshirilmoqda…</div><small class="muted">Avto: 15 daqiqada, sayt ochiq turganda. Birinchi yuklash nazorat qilinadi; qo‘lda tahrirlash vaqtida pauza qilinadi.</small></div></div>
+ <div class="s2910-section" data-id="preview" hidden><div class="s2910-section-head"><h4>Yuklashdan oldingi nazorat</h4></div><div class="s2910-section-body"><div class="s2910-table" data-id="newrows"></div><label data-id="auto-offer" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input data-id="auto-on-confirm" type="checkbox" checked> Tasdiqlagandan keyin har 15 daqiqada avtomatik yangilash</label><div class="s2910-actions"><button class="primary" data-id="confirm" type="button">Tasdiqlash va yuklash</button><button class="secondary" data-id="cancel" type="button">Bekor qilish</button></div></div></div>
+ <div class="s2910-section"><div class="s2910-section-head"><div><h4>Korxonalar qoldig‘i</h4><small class="muted" data-id="result-count">Yuklangan korxonalar</small></div><button class="secondary" data-id="open" type="button">Tovarlar kesimini ochish</button></div>
+ <div class="s2910-section-body"><div class="s2910-toolbar"><input data-id="records-search" type="search" placeholder="Korxona nomi yoki STIR" aria-label="Qoldiqdan korxonani qidirish"><select data-id="records-base" aria-label="Baza bo‘yicha filtrlash"><option value="">Barcha bazalar</option></select><select data-id="records-sort" aria-label="Tartiblash"><option value="amount">Summa: katta → kichik</option><option value="qty">Miqdor: katta → kichik</option><option value="name">Korxona nomi: A–Z</option></select><button class="secondary" data-id="reset-filters" type="button">Tozalash</button></div></div>
+ <div class="s2910-table" data-id="records"></div><div class="s2910-pager"><small class="muted" data-id="page-info"></small><div class="s2910-toolbar"><button class="secondary" data-id="prev" type="button">‹ Oldingi</button><button class="secondary" data-id="next" type="button">Keyingi ›</button></div></div></div>
+ <details class="s2910-settings" data-id="settings"><summary>Korxonalarni faoliyatga biriktirish</summary><p class="muted">STIR bo‘yicha faoliyat tanlang. Do‘kon rekvizitlaridagi aniq faoliyat avtomatik qo‘llanadi; qo‘lda tanlov ustun.</p><input data-id="company-search" type="search" placeholder="Korxona nomi yoki STIR" aria-label="Korxonani qidirish"><div class="s2910-table" data-id="assignments"></div></details>
+ <details class="s2910-settings"><summary>Qo‘shimcha amallar va zaxira</summary><div class="s2910-actions"><button class="secondary" data-id="filebtn" type="button">JSON zaxira orqali yuklash</button><input data-id="file" type="file" accept=".json" multiple hidden><button class="secondary" data-id="undo" type="button" disabled>Oxirgi yuklashni tiklash</button></div><p class="muted">Tanlangan bazadagi barcha korxonalar birga yangilanadi; faoliyat kesimi faqat ko‘rinishni ajratadi. Shtrix-kodlar va seriyalar ham yangi eksportga mos yangilanadi. Markirovka olinmaydi. Ma’lumot joriy Chrome profilida saqlanadi.</p></details></section>`;
  function tabRequest(op,args={},timeout=105000){
   const id=crypto.randomUUID();
   return new Promise((resolve,reject)=>{
@@ -329,25 +370,41 @@
   setTimeout(run,3500);setInterval(run,30000);
   if(typeof window!=='undefined')window.addEventListener('focus',run);
  }
- function table(container,data,map={},scope='all'){
-  container.replaceChildren();
-  const firms=companyRows(data,map,scope);
-  if(!firms.length){const p=document.createElement('p');p.textContent='Bu kesimda hali qoldiq yuklanmagan.';container.append(p);return}
-  const t=document.createElement('table'),head=t.createTHead().insertRow();
-  ['Baza','Faoliyat','Korxona / STIR','Eksport vaqti','SKU','Miqdor','Summa, so‘m'].forEach((v,i)=>{const c=document.createElement('th');c.textContent=v;if(i>=4)c.className='num';head.append(c)});
-  const body=t.createTBody();
+ function totals(firms){
   let qty=0n,amount=0n,skus=0;
-  for(const x of firms){
-   const row=body.insertRow(),values=[x.base,groupLabel(x.group),x.company+' · '+x.inn,moment(x.at,!!x.receivedAt).label+(x.receivedAt?' / olindi: '+new Date(x.receivedAt).toLocaleTimeString('uz-UZ',{timeZone:'Asia/Tashkent',hour:'2-digit',minute:'2-digit',second:'2-digit'}):''),x.count,fmt(x.qty),fmt(x.amount)];
-   values.forEach((v,i)=>{const cell=row.insertCell();cell.textContent=v;if(i>=4)cell.className='num'});
-   qty+=fixed(x.qty,6);amount+=fixed(x.amount,2);skus+=x.count;
+  for(const x of firms){qty+=fixed(x.qty,6);amount+=fixed(x.amount,2);skus+=x.count}
+  return {qty,amount,skus,companies:new Set(firms.map(x=>x.inn)).size,bases:new Set(firms.map(x=>x.base)).size};
+ }
+ function filterFirms(firms,query='',base='',order='amount'){
+  const q=norm(query);
+  return firms.filter(x=>(!base||x.base===base)&&(!q||norm(x.company+' '+x.inn+' '+x.base+' '+groupLabel(x.group)).includes(q))).sort((a,b)=>(order==='name'?a.company.localeCompare(b.company):order==='qty'?b.qty-a.qty:b.amount-a.amount)||a.company.localeCompare(b.company)||a.inn.localeCompare(b.inn));
+ }
+ function pill(value,variant=''){
+  const span=document.createElement('span');span.className='s2910-pill'+(variant?' '+variant:'');span.textContent=value;return span;
+ }
+ function table(container,data,map={},scope='all',options={}){
+  container.replaceChildren();
+  const firms=options.firms??companyRows(data,map,scope);
+  if(!firms.length){const p=document.createElement('div');p.className='s2910-empty';p.textContent=options.empty||'Bu kesimda hali qoldiq yuklanmagan.';container.append(p);return}
+  const t=document.createElement('table'),head=t.createTHead().insertRow();
+  ['Korxona / STIR','Baza','Faoliyat','Eksport vaqti','SKU','Miqdor','Summa, so‘m'].forEach((v,i)=>{const c=document.createElement('th');c.textContent=v;if(i>=4)c.className='num';head.append(c)});
+  const body=t.createTBody(),display=options.pageSize?firms.slice(options.page*options.pageSize,(options.page+1)*options.pageSize):firms;
+  for(const x of display){
+   const row=body.insertRow(),company=row.insertCell(),name=document.createElement('span'),inn=document.createElement('small');
+   name.className='s2910-company';name.textContent=x.company;inn.className='s2910-sub';inn.textContent=x.inn;company.append(name,inn);
+   row.insertCell().textContent=baseLabel(x.base);row.insertCell().append(pill(groupLabel(x.group),x.group?'good':''));
+   const date=row.insertCell();date.textContent=moment(x.at,!!x.receivedAt).label;
+   if(x.receivedAt){const small=document.createElement('small');small.className='s2910-sub';small.textContent='Olindi: '+new Date(x.receivedAt).toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent',dateStyle:'short',timeStyle:'short'});date.append(small)}
+   [fmt(x.count),fmt(x.qty),fmt(x.amount)].forEach(v=>{const c=row.insertCell();c.textContent=v;c.className='num'});
   }
-  const total=t.createTFoot().insertRow();['Jami','','','',fmt(skus),exactDisplay(qty,6),exactDisplay(amount,2)].forEach((v,i)=>{const c=total.insertCell();c.textContent=v;c.style.fontWeight='bold';if(i>=4)c.className='num'});
+  const all=totals(firms),total=t.createTFoot().insertRow();
+  [options.pageSize?'Jami (filtr bo‘yicha)':'Jami','','','',fmt(all.skus),exactDisplay(all.qty,6),exactDisplay(all.amount,2)].forEach((v,i)=>{const c=total.insertCell();c.textContent=v;c.style.fontWeight='bold';if(i>=4)c.className='num'});
   container.append(t);
  }
  function bind(root,dbOpen,openPage,initialScope='all',onScopeChange,readDirectory=()=>[]){
   const el=id=>root.querySelector('[data-id="'+id+'"]'),status=s=>{el('status').textContent=s};
-  let tabs=[],pending=null,busy=false,fromWeb=false,epoch=0;
+  let tabs=[],pending=null,busy=false,fromWeb=false,epoch=0,firmRows=[],recordPage=0;
+  const PAGE_SIZE=25;
   startAuto(dbOpen);
   let scope=initialScope==='all'||initialScope===''||ownGroup(initialScope)?initialScope:'all', state={sources:{}}, overrides=Object.create(null), dir=[], groupMap=Object.create(null);
   try{overrides=cleanGroups(JSON.parse(localStorage.getItem(GROUP_KEY)||'{}'))}catch{}
@@ -358,6 +415,22 @@
    if(busy||autoBusy||next===scope)return;
    if(onScopeChange){onScopeChange(next);return}
    stop(true);scope=next;pending=null;el('preview').hidden=true;paint();status(groupLabel(scope)+' — bazani tanlang.');
+  }
+  function renderDashboard(){
+   const h=el('dashboard');h.replaceChildren();
+   const x=totals(firmRows),stats=groupSummary(tabs,state.sources,groupMap,scope,dir);
+   const cards=[['Jami summa',firmRows.length?exactDisplay(x.amount,2):'—','so‘m'],['Miqdor',firmRows.length?exactDisplay(x.qty,6):'—','dona'],['SKU',firmRows.length?fmt(x.skus):'—','korxonalar bo‘yicha'],['Korxonalar',fmt(x.companies),fmt(stats.orgs)+' ta ma’lumotnomada · '+fmt(x.bases)+' ta yuklangan baza']];
+   for(const [label,value,note] of cards){const c=document.createElement('div');c.className='s2910-kpi';const l=document.createElement('span'),v=document.createElement('strong'),n=document.createElement('span');l.className='k-label';l.textContent=label;v.textContent=value;n.className='k-note';n.textContent=note;c.append(l,v,n);h.append(c)}
+  }
+  function renderRecords(){
+   const old=el('records-base').value,bases=[...new Set(firmRows.map(x=>x.base))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+   el('records-base').replaceChildren(new Option('Barcha bazalar',''));for(const b of bases)el('records-base').add(new Option(baseLabel(b),b));if(bases.includes(old))el('records-base').value=old;
+   const list=filterFirms(firmRows,el('records-search').value,el('records-base').value,el('records-sort').value),pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));recordPage=Math.min(Math.max(0,recordPage),pages-1);
+   const first=list.length?recordPage*PAGE_SIZE+1:0,last=Math.min(list.length,(recordPage+1)*PAGE_SIZE);
+   el('result-count').textContent=fmt(list.length)+' / '+fmt(firmRows.length)+' korxona';
+   el('page-info').textContent=first+'–'+last+' / '+list.length+' · '+(recordPage+1)+' / '+pages+' sahifa';
+   el('prev').disabled=recordPage===0;el('next').disabled=recordPage>=pages-1;
+   table(el('records'),[],groupMap,scope,{firms:list,page:recordPage,pageSize:PAGE_SIZE,empty:firmRows.length?'Qidiruv bo‘yicha korxona topilmadi.':'Hali qoldiq yuklanmagan. Yuqoridan 1C bazasini tanlang.'});
   }
   function renderGroups(){
    const holder=el('groups');holder.replaceChildren();
@@ -407,7 +480,7 @@
  function renderBaseStatus(){
    const h=el('base-status');h.replaceChildren();
    const prefs=readAuto(),names=[...new Set([...tabs.map(t=>t.base),...Object.keys(state.sources),...Object.keys(prefs)])].filter(b=>scope==='all'||(state.sources[b]?.orgs||[]).some(o=>groupMatch(groupMap,o.inn,scope))||(scope===''&&!state.sources[b])).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
-   if(!names.length){const p=document.createElement('p');p.textContent='Bu kesimdagi baza hali topilmadi.';h.append(p);return}
+   if(!names.length){const p=document.createElement('p');p.className='s2910-empty';p.textContent='Bu kesimdagi baza hali topilmadi.';h.append(p);return}
    const t=document.createElement('table'),head=t.createTHead().insertRow();
    for(const label of ['Baza','Korxonalar','Oxirgi yuklash','Holati','Avtomatik yangilash']){const c=document.createElement('th');c.textContent=label;head.append(c)}
    const body=t.createTBody();
@@ -417,7 +490,7 @@
     r.insertCell().textContent=baseLabel(base);
     r.insertCell().textContent=src?src.orgs.length:'—';
     r.insertCell().textContent=src?(src.receivedAt?date(src.receivedAt):moment(src.at).label):'Hali yuklanmagan';
-    r.insertCell().textContent=autoCurrent===base?'Yangilanmoqda…':cfg?.message||(online?'Sozlangan':'Ulanish tekshirilmagan');
+    const st=autoCurrent===base?'Yangilanmoqda…':cfg?.message||(online?'Sozlangan':'Ulanish tekshirilmagan');r.insertCell().append(pill(st,/xato|yangilanmadi/i.test(st)?'bad':online?'good':''));
     const c=r.insertCell(),label=document.createElement('label'),box=document.createElement('input');
     box.type='checkbox';box.checked=!!cfg;box.disabled=busy||autoBusy||(!cfg&&(!online||!src?.receivedAt));box.setAttribute('aria-label',baseLabel(base)+' avtomatik yangilash');
     label.style.display='flex';label.style.gap='8px';label.style.alignItems='center';
@@ -438,8 +511,7 @@
   }
   function paint(){
    if(!connected())return;
-   loadDirectory();renderGroups();renderAssignments();fillBases();renderBaseStatus();
-   table(el('records'),Object.entries(state.sources).map(([base,s])=>({base,...s})),groupMap,scope);
+   loadDirectory();firmRows=companyRows(Object.entries(state.sources).map(([base,s])=>({base,...s})),groupMap,scope);renderDashboard();renderGroups();renderAssignments();fillBases();renderRecords();
    el('undo').disabled=!state.backup||busy;sync();
   }
   const connected=()=>root.isConnected;
@@ -479,6 +551,10 @@
    }catch(e){stop();if(connected())status('Yuklanmadi: '+e.message)}
    finally{busy=false;if(connected())sync()}
   }
+  const filter=()=>{recordPage=0;renderRecords()};
+  el('records-search').oninput=filter;el('records-base').onchange=filter;el('records-sort').onchange=filter;
+  el('reset-filters').onclick=()=>{el('records-search').value='';el('records-base').value='';el('records-sort').value='amount';filter()};
+  el('prev').onclick=()=>{recordPage--;renderRecords()};el('next').onclick=()=>{recordPage++;renderRecords()};
   el('company-search').oninput=renderAssignments;
   el('check').onclick=check;
   el('refresh').onclick=()=>{stop(true);capture()};
@@ -505,5 +581,5 @@
   paint();check();
   return ()=>{stop();manualBlock=false;autoListeners.delete(onAuto)};
  }
- return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,groupOf,groupMatch,groupBases,groupSummary,exactDisplay,directoryCompanies,companyCatalog,effectiveGroups,companyRows,startAuto,cleanAuto,autoDue,autoTick,AUTO_KEY,AUTO_INTERVAL};
+ return {parse,plan,rollback,apply,page,bind,KEY,split,cleanGroups,groupOf,groupMatch,groupBases,groupSummary,exactDisplay,directoryCompanies,companyCatalog,effectiveGroups,companyRows,totals,filterFirms,startAuto,cleanAuto,autoDue,autoTick,AUTO_KEY,AUTO_INTERVAL};
 });
