@@ -2066,10 +2066,47 @@ function dxWorkSelect(tab){
  document.querySelectorAll('[data-dx-tab]').forEach(b=>{const yes=b.dataset.dxTab===tab;b.classList.toggle('dx-hub-active',yes);b.setAttribute('aria-selected',String(yes))});
  const incoming=document.getElementById('dxWorkIncoming'),other=document.getElementById('dxWorkOther');if(!incoming||!other)return;
  const show=['incoming','pending','signed','rejected'].includes(tab);incoming.hidden=!show;other.hidden=show;
- if(show){document.getElementById('dxStatusFilter').value=tab==='incoming'?'':tab;dxOpenSuppliers.clear();dxDraw()}
+ if(show){other.innerHTML='';document.getElementById('dxStatusFilter').value=tab==='incoming'?'':tab;dxOpenSuppliers.clear();dxDraw()}
  else if(tab==='drafts')dxDraftDraw();
- else other.innerHTML='<section class="panel"><h3>Chiquvchi fakturalar</h3><p>Didox’ning chiquvchi hujjatlar API ulanishi hali tasdiqlanmagan. Bu bo‘limda haqiqiy yuborilgan hujjatlar mavjud deb ko‘rsatilmaydi.</p><button class="primary" onclick="dxWorkSelect(\'drafts\')">Qoralama tayyorlash</button></section>';
+ else dxOutgoingDraw();
 }
+
+function dxOutgoingDraw(){
+ const root=document.getElementById('dxWorkOther');if(!root)return;
+ const firms=dxBuyerFirms().filter(x=>/^\d{9}$/.test(x[0]));
+ const opts=firms.map(([inn,name])=>'<option value="'+esc(inn)+'">'+esc(name)+'</option>').join('');
+ root.innerHTML='<section class="panel"><div class="dx-hub-head"><div><h3>Chiquvchi fakturalar</h3><p class="muted">Didox serveridan o‘qiladi. Kiruvchi qoldiq va UPR solishtiruviga qo‘shilmaydi.</p></div><button class="primary" id="dxOutNew">＋ Faktura qoralamasi</button></div><form id="dxOutForm" class="toolbar"><label>Sotuvchi STIR <input name="inn" inputmode="numeric" maxlength="9" list="dxOutFirms" required value="'+esc(dxLoggedInn||'')+'" placeholder="9 raqam"></label><datalist id="dxOutFirms">'+opts+'</datalist><label>Didox paroli <input name="password" type="password" autocomplete="off" placeholder="Tanlangan MCHJ paroli"></label><label>Xaridor STIR <input name="partner" inputmode="numeric" maxlength="9" placeholder="Barcha xaridorlar"></label><label>Faktura raqami <input name="name" maxlength="100" placeholder="Raqam"></label><label>Holat <select name="status"><option value="">Asosiy holatlar</option><option value="0">Didox qoralamalari</option><option value="1">Hamkor imzosi kutilmoqda</option><option value="2">Sizning imzoingiz kutilmoqda</option><option value="3">Imzolangan</option><option value="4">Rad etilgan</option><option value="40">Haqiqiy emas</option></select></label><button type="submit" class="primary">↻ Yuklash</button></form><p id="dxOutMsg" class="muted" role="status">Korxonani tanlang va yuklashni bosing.</p><div id="dxOutTable"></div><div class="toolbar"><button type="button" class="secondary" id="dxOutPrev" disabled>← Oldingi</button><span id="dxOutPage">1-sahifa</span><button type="button" class="secondary" id="dxOutNext" disabled>Keyingi →</button><button type="button" class="secondary" id="dxOutLogout">Sessiyani tozalash</button></div><p class="muted">Yuborish, qabul qilish va rad etish amallari rasmiy hamkorlik tokeni va E-IMZO sinovidan keyin yoqiladi.</p></section>';
+ const form=root.querySelector('#dxOutForm'), msg=root.querySelector('#dxOutMsg'), table=root.querySelector('#dxOutTable'), prev=root.querySelector('#dxOutPrev'),next=root.querySelector('#dxOutNext'),pageLabel=root.querySelector('#dxOutPage'),inputs=form.elements;let page=1,more=false,busy=false,docs=[],query=null,epoch=0,controller=null;
+ const activeRoot=()=>active===14&&dxWorkTab==='outgoing'&&form.isConnected;
+ const passwordFor=inn=>inputs.namedItem('password').value||(dxLoggedInn===inn?dxPassword:'')||dxMultiSessions.get(inn)||'';
+ const clear=()=>{epoch++;controller?.abort();busy=false;query=null;docs=[];more=false;page=1;table.innerHTML='';prev.disabled=true;next.disabled=true;pageLabel.textContent='1-sahifa';form.querySelector('button[type=submit]').disabled=false;};
+ function show(){table.innerHTML='<div style="overflow:auto"><table><thead><tr><th>Sana</th><th>Faktura №</th><th>Xaridor</th><th>Xaridor STIR</th><th>Summa (API)</th><th>Holat</th><th>Ko‘rish</th></tr></thead><tbody>'+docs.map((d,i)=>'<tr><td>'+esc(d.f_sana)+'</td><td>'+esc(d.f_no||'—')+'</td><td>'+esc(d.buyer||'—')+'</td><td>'+esc(d.b_inn||'—')+'</td><td>'+esc(d.jami??'—')+'</td><td>'+esc(dxStatus(d).label)+'</td><td><button class="secondary" data-out-detail="'+i+'">Ko‘rish</button></td></tr>').join('')+'</tbody></table></div>'+(docs.length?'':'<p>Ushbu sahifada faktura topilmadi.</p>');table.querySelectorAll('[data-out-detail]').forEach(b=>b.onclick=()=>detail(docs[Number(b.dataset.outDetail)],b));}
+ async function call(params,signal){const response=await fetch('/api/didox/documents',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',body:JSON.stringify(params),signal});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||'HTTP '+response.status);return data}
+ async function load(p,criteria){
+  if(busy||!activeRoot())return;const inn=criteria.inn,password=passwordFor(inn);
+  if(!/^\d{9}$/.test(inn)||!password){msg.textContent='9 raqamli STIR va parolni kiriting.';return}
+  if(criteria.partner&&!/^\d{9}$/.test(criteria.partner)){msg.textContent='Xaridor STIRi 9 raqam bo‘lsin.';return}
+  const id=++epoch;controller=new AbortController();busy=true;prev.disabled=true;next.disabled=true;form.querySelector('button[type=submit]').disabled=true;msg.textContent='Didox chiquvchi fakturalari yuklanmoqda…';table.innerHTML='';
+  const currentController=controller;const timer=setTimeout(()=>currentController.abort(),60000);
+  try{const result=await call({...criteria,password,direction:'outgoing',action:'list',page:p},currentController.signal);
+   if(id!==epoch||!activeRoot())return;
+   if(result.owner!==1||!Array.isArray(result.docs))throw Error('Server chiquvchi reyestr formatini qaytarmadi.');
+   docs=result.docs;query=criteria;page=p;more=result.has_next===true;pageLabel.textContent=page+'-sahifa';msg.textContent=docs.length+' ta hujjat · '+(result.transport==='partner'?'Hamkorlik API':'Mavjud Didox o‘qish ulanishi');show();
+  }catch(e){if(id===epoch&&activeRoot()){docs=[];more=false;query=null;msg.textContent='Yuklash xatosi: '+e.message;table.innerHTML='';}}finally{clearTimeout(timer);if(id===epoch&&activeRoot()){busy=false;prev.disabled=!query||page<=1;next.disabled=!query||!more;form.querySelector('button[type=submit]').disabled=false;}}
+ }
+ async function detail(d,button){if(!query||!d||busy)return;const password=passwordFor(query.inn);if(!password){msg.textContent='Parolni qayta kiriting.';return}const id=epoch;button.disabled=true;
+  try{const result=await call({direction:'outgoing',action:'detail',inn:query.inn,password,doc_id:d.didox_id},AbortSignal.timeout(60000));if(id!==epoch||!activeRoot())return;if(result.didox_id!==d.didox_id||result.s_inn!==query.inn||!Array.isArray(result.lines))throw Error('Hujjat javobi mos emas.');
+   const dialog=document.createElement('dialog');dialog.className='dx-draft-dialog';dialog.innerHTML='<div class="dx-hub-head"><h3>Chiquvchi faktura № '+esc(result.f_no)+'</h3><button type="button" class="secondary" data-close>✕</button></div><p><b>Sana:</b> '+esc(result.f_sana)+' · <b>Sotuvchi:</b> '+esc(result.seller)+' ('+esc(result.s_inn)+')</p><p><b>Xaridor:</b> '+esc(result.buyer)+' ('+esc(result.b_inn)+')</p><div style="overflow:auto"><table><thead><tr><th>Mahsulot</th><th>Shtrix-kod</th><th>MXIK</th><th>Birlik</th><th>Miqdor</th><th>QQSsiz</th><th>QQS</th><th>QQS bilan</th></tr></thead><tbody>'+result.lines.map(x=>'<tr>'+[x.nm,x.bar,x.mxik,x.unit,x.q,x.net,x.vat,x.gross].map(v=>'<td>'+esc(v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p class="muted">Didox API ma’lumotlari — elektron imzo tasdig‘i emas.</p>';document.body.appendChild(dialog);dialog.onclose=()=>dialog.remove();dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.showModal();
+  }catch(e){if(id===epoch&&activeRoot())msg.textContent='Hujjatni ochishda xatolik: '+e.message}finally{button.disabled=false}
+ }
+ form.onsubmit=e=>{e.preventDefault();const fd=new FormData(form);load(1,{inn:String(fd.get('inn')).trim(),partner:String(fd.get('partner')).trim(),name:String(fd.get('name')).trim(),status:String(fd.get('status'))})};
+ inputs.namedItem('inn').oninput=()=>{clear();inputs.namedItem('password').value='';msg.textContent='Yangi korxona uchun yuklashni bosing.'};
+ ['partner','name','status'].forEach(n=>inputs.namedItem(n).onchange=()=>{clear();msg.textContent='Filtr o‘zgardi. Yuklashni bosing.'});
+ prev.onclick=()=>{if(query&&page>1)load(page-1,query)};next.onclick=()=>{if(query&&more)load(page+1,query)};
+ root.querySelector('#dxOutNew').onclick=()=>dxWorkSelect('drafts');
+ root.querySelector('#dxOutLogout').onclick=()=>{clear();inputs.namedItem('password').value='';dxSharedPassword='';dxPassword='';dxLoggedInn='';dxMultiSessions.clear();dxMultiSelected.clear();dxJobPaint();msg.textContent='Didox sessiyasi tozalandi.'};
+}
+
 function dxWorkBind(){bindDidox();document.querySelectorAll('[data-dx-tab]').forEach(b=>b.onclick=()=>dxWorkSelect(b.dataset.dxTab));dxWorkSelect(dxWorkTab)}
 function dxDraftDraw(){
  const root=document.getElementById('dxWorkOther');if(!root)return;const n=document.getElementById('dxDraftCount');if(n)n.textContent=dxDrafts.length;
